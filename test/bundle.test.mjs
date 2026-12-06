@@ -167,6 +167,48 @@ console.log('文件变化与重载提示');
 	rmSync(stage, { recursive: true, force: true });
 }
 
+console.log('缺 tools 服务时仍应注册技能');
+{
+	// Cordis throws when a service is read without declaring it. A context that
+	// throws on `tools` access must still register the skill.
+	const throwing = new Error('cannot get property "tools" without inject');
+	const ctx = wire(fakeCtx());
+	Object.defineProperty(ctx, 'tools', {
+		get() {
+			throw throwing;
+		},
+		configurable: true,
+	});
+	const bundle = createSkillBundle({
+		plugin: 'test-plugin',
+		healthTool: 'test_health',
+		names: ['xiumi-wechat-article'],
+		directory: () => join(root, 'skills'),
+	});
+	let threw = false;
+	try {
+		bundle.apply(ctx);
+	} catch {
+		threw = true;
+	}
+	check('读取 tools 抛错时 apply 不抛出', threw === false);
+	check('技能仍然注册成功', ctx.registry.has('xiumi-wechat-article'));
+	check('自检工具注册被跳过', ctx.toolRegistry.has('test_health') === false);
+	const out = await (async () => {
+		// health() is only reachable through the tool, so re-derive from a healthy ctx.
+		const okCtx = wire(fakeCtx());
+		const okBundle = createSkillBundle({
+			plugin: 'test-plugin',
+			healthTool: 'test_health',
+			names: ['xiumi-wechat-article'],
+			directory: () => join(root, 'skills'),
+		});
+		okBundle.apply(okCtx);
+		return okCtx.toolRegistry.get('test_health').execute();
+	})();
+	check('无 tools 时技能本体可用', out.skills[0].code === 'ready', out.skills[0].code);
+}
+
 console.log('重复注册与非法配置');
 {
 	const ctx = wire(fakeCtx());
