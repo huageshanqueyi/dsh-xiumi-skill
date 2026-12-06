@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Xiumi article kit",
+    "description": "Write and lay out WeChat official-account articles for Xiumi: brief, title and summary, body, department layout spec, cover and inline images, a single-file HTML that pastes into WeChat or Xiumi, and a pre-publish check. Editing an existing Xiumi draft rewrites its text through the Xiumi API so the layout is untouched; only new sections and new images need the browser. Ships one skill, xiumi-wechat-article, and a read-only health tool, xiumi_skill_health.",
+    "detail": "docs/DETAIL.md"
+  }
+}

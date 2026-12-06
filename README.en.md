@@ -1,0 +1,60 @@
+**English** · [简体中文](README.md)
+
+# dsh-xiumi-skill
+
+> **Turn a draft into a publishable WeChat article.** A Xiumi / WeChat official-account pipeline, shipped as a DSH plugin.
+
+It registers one skill, `xiumi-wechat-article`, covering the whole chain: brief, headline and summary, body, the department layout spec, cover and inline images, a single-file HTML that pastes straight into WeChat or Xiumi, and a pre-publish check. Editing an existing Xiumi draft rewrites its text through the Xiumi API block by block, leaving the layout alone; only new sections and new images need a browser.
+
+The package declares no dependencies, so `dsh plugin add` works from a bare checkout with nothing fetched yet.
+
+## What the plugin does
+
+| Capability | Detail |
+|---|---|
+| Skill registration | Registers the bundled `skills/xiumi-wechat-article` on the Host registry (`ctx.skills.register`) and undoes it completely on unload |
+| Frontmatter parsing | A self-contained parser reads `name`, `description`, `whenToUse`, `metadata`, `disable-model-invocation` and `user-invocable` per the contract, with no third-party imports |
+| Health tool | `xiumi_skill_health` re-validates the skill files and the live registry entry, and says "reload the plugin" when the file changed or broke instead of silently serving the old text |
+
+The skill itself:
+
+- **Writing**: three headline options (≤24 characters), a summary ≤60 characters, five body skeletons, pull quotes, a single closing action
+- **Layout**: the department spec by default — 16px pure black, 1.8 line height, 1px letter spacing, 8px paragraph gap, 15px side padding, 2em first-line indent, justified, at most three text colours — plus `paper`, `ink` and `mint` themes
+- **Images**: 2.35:1 and 1:1 covers, inline image sizing and compression, image-generation prompt templates
+- **HTML output**: a single inline-styled file compatible with WeChat (no `<style>`, no JS, table borders inline), in a preview build and a paste build
+- **Checks**: `check_article.py` verifies headline and summary length, outbound links, banned tags, overlong paragraphs and sensitive words, and under `theme: dept` walks the department spec line by line
+- **Editing an existing draft**: `xiumi_cli.py list / check / pull / text / edit / push` with three safeguards — full block-id validation, a `saved_at` concurrency check, and an on-disk recovery file when a save fails
+
+## Install
+
+```bash
+dsh plugin add dsh-xiumi-skill
+```
+
+Or from a local checkout:
+
+```bash
+dsh plugin add /path/to/dsh-xiumi-skill
+```
+
+The plugin appears under Settings → Plugins with an icon of a page on off-white paper and one cinnabar highlight. Disabling it unregisters the skill as well.
+
+## Relation to the copy under `~/.dsh/skills`
+
+The plugin registers a **runtime** skill (rank 250), which outranks a same-named file skill under `~/.dsh/skills` (rank 400). So:
+
+- with the plugin enabled, the bundled copy is the one in effect;
+- to change the skill, edit `skills/xiumi-wechat-article/` inside the package and reload the plugin;
+- to use the file copy instead, disable the plugin and it takes over.
+
+When both exist, `xiumi_skill_health` reports which one is registered and whether the file changed underneath it.
+
+## Requirements
+
+- DSH `0.2.2-rc.1` or newer
+- Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
+- Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
+
+## License
+
+MIT
