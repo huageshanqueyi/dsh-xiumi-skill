@@ -16,6 +16,8 @@ The package declares no dependencies, so `dsh plugin add` works from a bare chec
 | Frontmatter parsing | A self-contained parser reads `name`, `description`, `whenToUse`, `metadata`, `disable-model-invocation` and `user-invocable` per the contract, with no third-party imports |
 | Health tool | `xiumi_skill_health` re-validates the skill files and the live registry entry, and says "reload the plugin" when the file changed or broke instead of silently serving the old text |
 
+`inject` declares only `skills`. `tools` is optional: a host without a tool registry still gets the skill, and a tool registry mounted later is picked up when it appears. An earlier build listed `tools` as a hard dependency, which failed the whole plugin activation — and lost the skill with it — on such a host; a test now guards that case.
+
 The skill itself:
 
 - **Writing**: three headline options (≤24 characters), a summary ≤60 characters, five body skeletons, pull quotes, a single closing action
@@ -51,9 +53,21 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH `0.2.2-rc.1` or newer
+- DSH `0.2.2-rc.5` or newer (verified on rc.5)
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
+
+## Tests
+
+```bash
+npm test
+```
+
+45 assertions covering frontmatter parsing (quotes, colons, block scalars, invalid names), skill registration and duplicate registration, the six health states (`ready` / `changed` / `invalid` / `unreadable` / `disposed` / `not_registered`), full teardown, and the case where reading `tools` throws and the skill must still register.
+
+## Publishing to the community catalog
+
+See [PUBLISHING.md](PUBLISHING.md): the market reads the awesome-dsh-plugin catalog, which lists only GitHub repositories with real code, at least one day old, declaring `dsh.bundle`.
 
 ## License
 

@@ -16,6 +16,8 @@
 | 前端解析 | 自带 frontmatter 解析器，`name` / `description` / `whenToUse` / `metadata` / `disable-model-invocation` / `user-invocable` 都按契约读取，无第三方依赖 |
 | 自检工具 | `xiumi_skill_health`：重新校验技能文件与宿主注册状态，文件改动或损坏时明确告诉你「重载插件」而不是静默用旧版本 |
 
+`inject` 只声明 `skills`。`tools` 是可选依赖——宿主没挂工具服务时技能照样注册，挂得晚也没关系（自检工具会等它出现再注册）。早期版本把 `tools` 写成硬依赖，结果在没有工具注册表的宿主上整个插件激活失败、连技能一起丢掉，测试里专门守着这条。
+
 技能本体：
 
 - **写稿**：标题 3 选 1（≤24 字）、摘要 ≤60 字、5 种正文骨架、金句与结尾引导
@@ -51,9 +53,21 @@ dsh plugin add /path/to/dsh-xiumi-skill
 
 ## 需求
 
-- DSH `0.2.2-rc.1` 及以上
+- DSH `0.2.2-rc.5` 或更新（本包在 rc.5 上实测）
 - Python 3.10+（技能里的排版与质检脚本）；配图脚本另需 Pillow 9+
 - 改已有推文需要秀米账号的 cookie 与 uid，存在 `~/.dsh/xiumi.json`
+
+## 测试
+
+```bash
+npm test
+```
+
+45 条断言，覆盖 frontmatter 解析（引号、冒号、块标量、非法 name）、技能注册与重复注册、健康检查的六种状态（`ready` / `changed` / `invalid` / `unreadable` / `disposed` / `not_registered`）、完整卸载，以及「读取 `tools` 抛错时技能仍要注册」这一条。
+
+## 发布到社区市场
+
+见 [PUBLISHING.md](PUBLISHING.md)：市场读 awesome-dsh-plugin 目录，目录只收有真实代码、建满一天、声明 `dsh.bundle` 的 GitHub 仓库。
 
 ## 许可
 
