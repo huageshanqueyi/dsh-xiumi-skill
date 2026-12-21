@@ -1,6 +1,6 @@
 {
   "name": "dsh-xiumi-skill",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "秀米 / 微信公众号推文技能包：随包注册 xiumi-wechat-article 技能，覆盖读已有文章改稿（走秀米接口）、写稿、部门排版规范、封面配图、生成可粘贴的公众号 HTML、发布前质检。",
   "type": "module",
   "main": "lib/index.js",
@@ -45,7 +45,8 @@
     "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
-    "test": "node test/run-all.mjs"
+    "test": "node test/run-all.mjs",
+    "test:dsh": "node test/dsh-host-smoke.mjs"
   },
   "license": "MIT"
 }

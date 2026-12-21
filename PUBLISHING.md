@@ -45,7 +45,7 @@ curl -s https://registry.npmjs.org/dsh-xiumi-skill | \
   node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log('latest =',j['dist-tags'].latest);console.log('tarball =',j.versions[j['dist-tags'].latest].dist.tarball)})"
 ```
 
-`latest` 必须等于 `1.7.0`，且 tarball 能下载。若镜像仍报 `0.0.0-stage`，让它重新抓：
+`latest` 必须等于本次发布的 `package.json` 版本，且 tarball 能下载。若镜像仍报 `0.0.0-stage`，让它重新抓：
 
 ```bash
 curl -X PUT https://registry.npmmirror.com/dsh-xiumi-skill/sync

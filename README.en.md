@@ -30,16 +30,20 @@ The skill itself:
 ## Install
 
 ```bash
-dsh plugin add dsh-xiumi-skill
+dsh plugin --profile web add github:huageshanqueyi/dsh-xiumi-skill
 ```
 
 Or from a local checkout:
 
 ```bash
-dsh plugin add /path/to/dsh-xiumi-skill
+dsh plugin --profile web add /path/to/dsh-xiumi-skill
 ```
 
+Use `desktop` instead of `web` for Desktop, or the name of your custom profile. For an existing GitHub install, run `dsh plugin --profile web update dsh-xiumi-skill` with the same profile name, then reload or restart DSH.
+
 The plugin appears under Settings → Plugins with an icon of a page on off-white paper and one cinnabar highlight. Disabling it unregisters the skill as well.
+
+On DSH 0.3 Web or Desktop, start a **Standard** session and type `/xiumi-wechat-article` to load the skill. The built-in Chat preset limits tools: it does not expose `xiumi_skill_health` and is not suitable for workflows that run local Xiumi scripts.
 
 ## Relation to the copy under `~/.dsh/skills`
 
@@ -53,7 +57,7 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH `0.2.2-rc.5` or newer (verified on rc.5)
+- DSH `0.2.2-rc.5` or newer; verified on both `0.2.2-rc.5` and the `0.3.0-rc.4` release candidate
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
 
@@ -64,6 +68,13 @@ npm test
 ```
 
 45 assertions covering frontmatter parsing (quotes, colons, block scalars, invalid names), skill registration and duplicate registration, the six health states (`ready` / `changed` / `invalid` / `unreadable` / `disposed` / `not_registered`), full teardown, and the case where reading `tools` throws and the skill must still register.
+
+To check against the actual DSH host, install the official package into a separate throwaway directory and point the smoke test at it. No API key or Xiumi account is needed.
+
+```bash
+npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.3.0-rc.4
+npm run test:dsh -- /path/to/dsh-test
+```
 
 ## Publishing to the community catalog
 

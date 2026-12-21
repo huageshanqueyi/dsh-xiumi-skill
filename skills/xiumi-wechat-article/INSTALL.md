@@ -6,13 +6,22 @@
 - 技能入口：`SKILL.md`（YAML frontmatter 里的 `name` 必须叫 `xiumi-wechat-article`，与目录名一致）
 - 运行时依赖：Python 3.10+；只有 `scripts/prep_images.py`（裁封面/配图）需要 Pillow，`build_wechat.py` 与 `check_article.py` 只用标准库
 
-## 一、装进 DeepSeek Harness（三种位置，按优先级）
+## 一、装进 DeepSeek Harness
+
+安装完整插件（包含自检工具）：
+
+```bash
+dsh plugin --profile web add github:huageshanqueyi/dsh-xiumi-skill
+```
+
+桌面版把 `web` 换成 `desktop`。使用 DSH 0.3 Web / 桌面版时，请在「标准」模式运行需要工具或本地脚本的步骤。
+
+如果只想安装文件技能（不含插件自检工具），可手动复制此目录：
 
 | 位置 | 路径 | 适用 |
 |---|---|---|
 | 项目级 | `<项目根>/.dsh/skills/xiumi-wechat-article/` | 只给某个项目用，可随仓库提交 |
 | **用户级（推荐）** | `~/.dsh/skills/xiumi-wechat-article/` | 所有项目都能用 |
-| 插件级 | `<插件包>/skills/xiumi-wechat-article/` | 想把技能连同插件一起分发（需要 pnpm 打包插件） |
 
 Windows 上 `~` 就是 `C:\Users\<你的用户名>`，所以用户级路径是：
 

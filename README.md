@@ -30,16 +30,20 @@
 ## 安装
 
 ```bash
-dsh plugin add dsh-xiumi-skill
+dsh plugin --profile web add github:huageshanqueyi/dsh-xiumi-skill
 ```
 
 或者用本仓库的本地目录：
 
 ```bash
-dsh plugin add /path/to/dsh-xiumi-skill
+dsh plugin --profile web add /path/to/dsh-xiumi-skill
 ```
 
+命令中的 `web` 是 Web 配置集；桌面版改用 `desktop`，自定义配置集则填它的名称。已安装的用户升级时，把同一配置集里的 `add` 改成 `update dsh-xiumi-skill`（适用于从此 GitHub 仓库安装的版本），再重载或重启 DSH。
+
 装完在「设置 → 插件」里能看到它，图标是米白纸面上的一页文档加一条朱红高亮。禁用插件会同时注销技能。
+
+在 DSH 0.3 的 Web / 桌面版中，请开一个「标准」会话，再用 `/xiumi-wechat-article` 加载技能。内置「聊天」模式限制了可用工具，不适合需要本地脚本的秀米工作流，也不会提供 `xiumi_skill_health`。
 
 ## 和 `~/.dsh/skills` 里那份的关系
 
@@ -53,7 +57,7 @@ dsh plugin add /path/to/dsh-xiumi-skill
 
 ## 需求
 
-- DSH `0.2.2-rc.5` 或更新（本包在 rc.5 上实测）
+- DSH 至少 `0.2.2-rc.5`；已验证 `0.2.2-rc.5` 和 `0.3.0-rc.4`（后者为候选发布版）
 - Python 3.10+（技能里的排版与质检脚本）；配图脚本另需 Pillow 9+
 - 改已有推文需要秀米账号的 cookie 与 uid，存在 `~/.dsh/xiumi.json`
 
@@ -64,6 +68,13 @@ npm test
 ```
 
 45 条断言，覆盖 frontmatter 解析（引号、冒号、块标量、非法 name）、技能注册与重复注册、健康检查的六种状态（`ready` / `changed` / `invalid` / `unreadable` / `disposed` / `not_registered`）、完整卸载，以及「读取 `tools` 抛错时技能仍要注册」这一条。
+
+另可用官方 DSH npm 包运行真实宿主测试，无需 API 密钥或秀米账号：
+
+```bash
+npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.3.0-rc.4
+npm run test:dsh -- /path/to/dsh-test
+```
 
 ## 发布到社区市场
 
