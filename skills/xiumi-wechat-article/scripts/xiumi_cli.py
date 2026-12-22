@@ -1,6 +1,7 @@
 """秀米图文的后端读写命令行。
 
     python scripts/xiumi_cli.py login              配置 cookie 与 uid
+    python scripts/xiumi_cli.py auth-check         只读验证会话是否有效
     python scripts/xiumi_cli.py list               列出账号里的图文
     python scripts/xiumi_cli.py text   <id> [out]  导出文字块清单（改稿先看这个）
     python scripts/xiumi_cli.py pull   <id> [out]  下载完整文档 JSON
@@ -32,6 +33,9 @@
 from __future__ import annotations
 
 import json
+from getpass import getpass
+import warnings
+from getpass import GetPassWarning
 import re
 import sys
 import time
@@ -55,23 +59,35 @@ def cmd_login(_args):
     print("秀米登录后的 cookie 拿法（二选一）：")
     print("  A) F12 → Network → 任一 xiumi.us 请求 → Request Headers → 复制 Cookie 整行")
     print("  B) 用 CDP 导出已登录浏览器的 httpOnly cookie（见 references/xiumi-workflow.md）")
-    cookie = input("\n粘贴 cookie: ").strip()
+    # 不回显 Cookie；无法关闭回显时失败，不降级到 input。
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", GetPassWarning)
+            cookie = getpass("\n粘贴 cookie（不回显）：").strip()
+    except GetPassWarning:
+        raise SystemExit("当前终端无法隐藏凭据，请在本地交互终端重新执行 login。") from None
     if not cookie:
         raise SystemExit("cookie 为空")
 
     uid = input("账号 uid（可留空，之后再填）：").strip()
+    _check_auth({"cookie": cookie, "uid": uid})
     p = save_config(cookie, uid)
-    print(f"已写入 {p}")
+    print(f"连接正常，已写入 {p}")
+    print("凭据仍为本地 JSON，请不要提交、分享或上传；Windows 由文件夹 ACL 控制访问权限。")
     if not uid:
-        print("提示：uid 也可以从浏览器控制台取——")
-        print("  angular.element(document.body).injector().get('authManager').authStatus().userInfo.unique_uid")
-    else:
-        try:
-            r = request("/api/shows/by/untag?show_type=paper&limit=1&page=0")
-            n = len(r.get("data", []))
-            print(f"连接正常（拉到 {n} 篇图文）")
-        except Exception as e:  # noqa: BLE001
-            print(f"连通性检查失败：{e}")
+        print("提示：没有 uid 仍可读取，但编辑前需补齐 uid。")
+
+
+def _check_auth(credentials=None):
+    r = request("/api/shows/by/untag?show_type=paper&limit=1&page=0",
+                credentials=credentials)
+    if not isinstance(r, dict) or not isinstance(r.get("data"), list):
+        raise SystemExit("无法验证登录状态：API 未返回预期列表。请检查登录状态并运行 login。")
+
+
+def cmd_auth_check(_args):
+    _check_auth()
+    print("秀米登录状态正常（只读验证，未修改稿件）。")
 
 
 # ------------------------------------------------------------------ 读取
@@ -314,6 +330,7 @@ def cmd_new(args):
 
 COMMANDS = {
     "login": cmd_login,
+    "auth-check": cmd_auth_check,
     "list": cmd_list,
     "meta": cmd_meta,
     "text": cmd_text,
@@ -333,6 +350,7 @@ COMMANDS = {
 SPEC: dict[str, tuple[int, int | None, str]] = {
     # 命令: (最少参数, 最多参数, 用法)
     "login": (0, 0, "login"),
+    "auth-check": (0, 0, "auth-check"),
     "list": (0, 0, "list"),
     "meta": (1, 1, "meta <id>"),
     "text": (1, 2, "text <id> [输出文件]"),

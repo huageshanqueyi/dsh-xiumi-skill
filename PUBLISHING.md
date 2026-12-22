@@ -28,6 +28,13 @@ git push -u origin main
 2. 加 topic **`dsh-plugin`**（投稿要求，CI 会看）。
 3. **等满 24 小时**再投 PR。仓库年龄是自动检查项，提交前几分钟刚建好的会被拒。
 
+## 1.8 发布流程
+
+1. 同步 `package.json` 与 `skills/xiumi-wechat-article/SKILL.md` 的版本。
+2. 执行 `npm test`、`npm run test:skill` 和真实 DSH host smoke test；用 `npm pack --dry-run` 核对发布文件，不打包凭据或私有稿件。
+3. 推送正式代码，等待 GitHub Actions CI 通过，再用同名版本 tag（例如 `v1.8.0`）触发 GitHub Release 工作流，生成并上传 npm 格式的 `.tgz`。GitHub Release **不会自动往 npm 发布**。
+4. 若使用 npm 公共分发，须由包维护者登录并确认账号/MFA、包名与权限后执行以下发布操作；不要把令牌提交到仓库或贴进聊天。验证 registry 中的真实版本后，才将 README 和市场安装说明切换到 npm。
+
 ## 第 2 步：发 npm
 
 不发 npm 也能收录，但用户装的时候会走源码构建并触发 `allowBuilds` 授权；发了就免这一步。

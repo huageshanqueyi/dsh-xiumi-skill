@@ -27,6 +27,15 @@
 - **质检**：`check_article.py` 自动查标题摘要字数、外链、禁用标签、段落超长、敏感词，`theme: dept` 时逐条核对部门规范
 - **改已有推文**：`xiumi_cli.py list / check / pull / text / edit / push`，带三层保护（块号全量校验、`saved_at` 并发比对、保存失败落盘可 `push` 救回）
 
+## 1.8 新增：离线质检与改稿对比
+
+随包内置两个独立 HTML 工具，在浏览器中直接打开即可，无需登录秀米、无需 Python、也不会向服务器上传稿件：
+
+- [离线排版质检](skills/xiumi-wechat-article/assets/offline/xiumi-preflight.html)：输入 HTML，查看手机预览并点击问题定位；覆盖部分部门正文排版规则，不替代完整的 Python 质检。
+- [改稿前后对比](skills/xiumi-wechat-article/assets/offline/xiumi-compare.html)：导入修改前后两个 HTML，双栏预览，区分文本、排版、图片和插入/删除变化。
+
+从 GitHub 下载 HTML 或安装插件后，从宿主返回的 `Base directory for this skill` 下的 `assets/offline/` 打开对应文件。GitHub 源码预览页本身不会运行工具。外链图片仅占位，预览并不保证与实际微信客户端完全一致。
+
 ## 安装
 
 ```bash
@@ -39,7 +48,7 @@ dsh plugin --profile web add github:huageshanqueyi/dsh-xiumi-skill
 dsh plugin --profile web add /path/to/dsh-xiumi-skill
 ```
 
-命令中的 `web` 是 Web 配置集；桌面版改用 `desktop`，自定义配置集则填它的名称。已安装的用户升级时，把同一配置集里的 `add` 改成 `update dsh-xiumi-skill`（适用于从此 GitHub 仓库安装的版本），再重载或重启 DSH。
+命令中的 `web` 是 Web 配置集；桌面版改用 `desktop`，自定义配置集则填它的名称。已安装的用户升级时，运行 `dsh plugin --profile web update dsh-xiumi-skill`（使用实际配置集名称，适用于从此 GitHub 仓库安装的版本），再重载或重启 DSH。
 
 装完在「设置 → 插件」里能看到它，图标是米白纸面上的一页文档加一条朱红高亮。禁用插件会同时注销技能。
 
@@ -61,10 +70,13 @@ dsh plugin --profile web add /path/to/dsh-xiumi-skill
 - Python 3.10+（技能里的排版与质检脚本）；配图脚本另需 Pillow 9+
 - 改已有推文需要秀米账号的 cookie 与 uid，存在 `~/.dsh/xiumi.json`
 
+`xiumi_skill_health` 现在还会显示当前注册资源根目录、插件与技能的版本，检查已知的 DSH profile、旧插件目录和用户/项目文件技能副本。它只读诊断，不自动覆盖或删除副本。不同 profile 可以有意安装不同版本，发现提示后按需升级。
+
 ## 测试
 
 ```bash
 npm test
+npm run test:skill
 ```
 
 45 条断言，覆盖 frontmatter 解析（引号、冒号、块标量、非法 name）、技能注册与重复注册、健康检查的六种状态（`ready` / `changed` / `invalid` / `unreadable` / `disposed` / `not_registered`）、完整卸载，以及「读取 `tools` 抛错时技能仍要注册」这一条。

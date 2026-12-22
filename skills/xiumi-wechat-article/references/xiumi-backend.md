@@ -79,24 +79,29 @@ angular.element(document.body).injector()
 
 ## 4 用内置脚本
 
+先按 SKILL.md Step 5 确认宿主返回的技能资源根目录，并设置变量 `$SKILL`。不要在任意工作目录中假设 scripts 文件夹存在。
+
 ```bash
 # 一次性配置（cookie + uid）
-python scripts/xiumi_cli.py login
+python "$SKILL/scripts/xiumi_cli.py" login
+
+# 仅检查登录态（不修改图文）
+python "$SKILL/scripts/xiumi_cli.py" auth-check
 
 # 看有哪些图文
-python scripts/xiumi_cli.py list
+python "$SKILL/scripts/xiumi_cli.py" list
 
 # 导出文字块清单（改稿从这里开始）
-python scripts/xiumi_cli.py text 734920835
+python "$SKILL/scripts/xiumi_cli.py" text 734920835
 
 # 只读体检：截断、粘连、超长段、半角标点
-python scripts/xiumi_cli.py check 734920835
+python "$SKILL/scripts/xiumi_cli.py" check 734920835
 
 # 批量改（把「块号 → 新文字」写成 json）
-python scripts/xiumi_cli.py edit 734920835 edits.json
+python "$SKILL/scripts/xiumi_cli.py" edit 734920835 edits.json
 
 # 另存一篇（标题要写在文档里才生效，见下方注意）
-python scripts/xiumi_cli.py new 734920835 "新推文标题" "摘要"
+python "$SKILL/scripts/xiumi_cli.py" new 734920835 "新推文标题" "摘要"
 ```
 
 > **新建图文的坑**：`POST /api/shows/v5/paper` 会**忽略**请求体顶层的 `title`/`desc`，
@@ -186,8 +191,8 @@ python scripts/xiumi_cli.py new 734920835 "新推文标题" "摘要"
 ## 7 兜底：全量备份与恢复
 
 ```bash
-python scripts/xiumi_cli.py pull 734920835 backup.json   # 改之前存一份
-python scripts/xiumi_cli.py push 734920835 backup.json   # 出事原样推回去
+python "$SKILL/scripts/xiumi_cli.py" pull 734920835 backup.json   # 改之前存一份
+python "$SKILL/scripts/xiumi_cli.py" push 734920835 backup.json   # 出事原样推回去
 ```
 
 因为文档是纯 JSON，这份备份就是完整还原点——排版、图片、全部在内。**动结构之前一定先 pull。**

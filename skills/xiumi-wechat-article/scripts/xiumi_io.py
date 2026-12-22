@@ -19,6 +19,8 @@ import os
 import random
 import re
 import time
+import tempfile
+import stat
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,45 +41,105 @@ UA = (
 # ---------------------------------------------------------------- 凭据
 
 def config_path() -> Path:
-    """凭据位置：$XIUMI_CONFIG → ~/.dsh/xiumi.json → 脚本目录/.xiumi.json"""
+    """显式配置、历史配置兼容；首次保存默认 ~/.dsh/xiumi.json。"""
     if os.environ.get("XIUMI_CONFIG"):
-        return Path(os.environ["XIUMI_CONFIG"])
+        return Path(os.environ["XIUMI_CONFIG"]).expanduser()
     home = Path.home() / ".dsh" / "xiumi.json"
-    if home.exists():
+    legacy = Path(__file__).resolve().parent / ".xiumi.json"
+    if home.exists() or not legacy.exists():
         return home
-    return Path(__file__).resolve().parent / ".xiumi.json"
+    return legacy
+
+
+_LOGIN_HINT = "请重新获取秀米浏览器登录后的 cookie，并运行 xiumi_cli.py login"
+
+
+def _validate_config(cfg) -> dict:
+    if not isinstance(cfg, dict):
+        raise SystemExit("秀米凭据格式错误。" + _LOGIN_HINT)
+    cookie = cfg.get("cookie")
+    uid = cfg.get("uid", "")
+    if (not isinstance(cookie, str) or not cookie.strip()
+            or any(ord(ch) < 32 or ord(ch) == 127 for ch in cookie)
+            or not (isinstance(uid, str) or (isinstance(uid, int) and not isinstance(uid, bool)))):
+        raise SystemExit("秀米凭据格式错误或缺少 cookie。" + _LOGIN_HINT)
+    return {**cfg, "uid": str(uid)}
+
+
+def _restrict_file(p: Path) -> None:
+    # Windows 的 chmod 不能构建仅当前用户的 DACL，继承配置目录 ACL。
+    if os.name != "nt":
+        try:
+            p.chmod(0o600)
+            if stat.S_IMODE(p.stat().st_mode) & 0o077:
+                raise OSError("权限过宽")
+        except OSError:
+            raise SystemExit("无法收紧秀米凭据文件权限，请检查所有者权限（应为 0600）。") from None
 
 
 def load_config() -> dict:
     p = config_path()
     if not p.exists():
-        raise SystemExit(
-            f"缺少凭据 {p}\n先运行：python scripts/xiumi_cli.py login"
-        )
-    cfg = json.loads(p.read_text(encoding="utf-8"))
-    if not cfg.get("cookie"):
-        raise SystemExit(f"{p} 里没有 cookie，先运行 xiumi_cli.py login")
+        raise SystemExit(f"缺少凭据 {p}\n{_LOGIN_HINT}")
+    try:
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        raise SystemExit("无法读取秀米凭据文件。" + _LOGIN_HINT) from None
+    cfg = _validate_config(cfg)
+    _restrict_file(p)
     return cfg
 
 
 def save_config(cookie: str, uid: str) -> Path:
-    p = config_path()
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(
-        json.dumps({"cookie": cookie, "uid": uid}, ensure_ascii=False, indent=1),
-        encoding="utf-8",
-    )
+    cfg = _validate_config({"cookie": cookie, "uid": uid})
+    # 旧位置仍可读取，但首次或重新登录时迁移到用户目录；显式配置路径优先。
+    p = Path(os.environ.get("XIUMI_CONFIG") or (Path.home() / ".dsh" / "xiumi.json")).expanduser()
+    p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".xiumi-", dir=p.parent)
+    t = Path(tmp)
     try:
-        p.chmod(0o600)
-    except OSError:
-        pass
+        with os.fdopen(fd, "w", encoding="utf-8") as fp:
+            json.dump(cfg, fp, ensure_ascii=False, indent=1)
+        _restrict_file(t)
+        os.replace(t, p)
+    finally:
+        t.unlink(missing_ok=True)
     return p
 
 
 # ---------------------------------------------------------------- HTTP
 
-def request(path: str, method: str = "GET", body: dict | None = None, timeout: int = 60):
-    cfg = load_config()
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """不要将固定域 Cookie 通过 API 重定向发送到别的站点。"""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _api_open(req, timeout):
+    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+
+
+def _auth_error(response) -> bool:
+    # API 的具体业务错误码不假设；只处理明确的登录/鉴权失败语义。
+    if not isinstance(response, dict):
+        return False
+    code = response.get("code", response.get("status"))
+    if str(code) in {"401", "419"}:
+        return True
+    msg = response.get("message")
+    if not isinstance(msg, str):
+        return False
+    return bool(re.search(
+        r"(?i)not[ _:-]*logged[ _:-]*in|unauthenticated|unauthorized|"
+        r"login[ _:-]*(required|expired)|token[ _:-]*expired|"
+        r"session[ _:-]*expired|未登录|登录已?过期|登录失效|请先登录", msg))
+
+
+def request(path: str, method: str = "GET", body: dict | None = None, timeout: int = 60,
+            *, credentials: dict | None = None):
+    if not path.startswith("/api/"):
+        raise SystemExit("仅允许请求秀米 API。")
+    cfg = load_config() if credentials is None else _validate_config(credentials)
     headers = {
         "Cookie": cfg["cookie"],
         "User-Agent": UA,
@@ -92,38 +154,44 @@ def request(path: str, method: str = "GET", body: dict | None = None, timeout: i
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(BASE + path, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _api_open(req, timeout) as r:
             buf = r.read()
             if r.headers.get("Content-Encoding", "").lower() == "gzip":
                 buf = gzip.decompress(buf)
             raw = buf.decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        # 错误响应也可能是 gzip，不解就是乱码，等于没法排查
-        buf = e.read()
-        if e.headers.get("Content-Encoding", "").lower() == "gzip":
-            try:
-                buf = gzip.decompress(buf)
-            except OSError:
-                pass
-        raw = buf.decode("utf-8", "replace")
-        raise SystemExit(_explain_http(e.code, raw, path)) from None
+        # 原始响应可能含账户、Cookie 或文章内容，不写进工具日志。
+        if 300 <= e.code < 400:
+            location = e.headers.get("Location", "")
+            dest = urllib.parse.urlsplit(urllib.parse.urljoin(BASE, location))
+            if dest.hostname == "xiumi.us" and re.match(r"/(?:auth|login|signin)(?:/|$)", dest.path, re.I):
+                raise SystemExit("秀米 API 跳转到登录页。" + _LOGIN_HINT) from None
+            raise SystemExit(f"秀米 API 返回重定向 HTTP {e.code}；为避免泄露 Cookie 已停止请求。") from None
+        raise SystemExit(_explain_http(e.code, "", path)) from None
     except urllib.error.URLError as e:
         raise SystemExit(
-            f"连不上秀米（{path}）：{e.reason}\n"
+            f"连不上秀米（{path.split(chr(63), 1)[0]}）。\n"
             "先确认网络能打开 https://xiumi.us，或者别人的代理/防火墙拦了。"
         ) from None
     except TimeoutError:
         raise SystemExit(f"请求秀米超时（{path}，{timeout}s）。网络慢的时候可以重试一次。") from None
     try:
-        return json.loads(raw)
+        result = json.loads(raw)
     except json.JSONDecodeError:
-        return raw
+        if re.search(r"(?i)<html|<!doctype\s+html", raw) and re.search(r"(?i)login|登录|/auth", raw):
+            raise SystemExit("秀米 API 返回疑似登录页面。" + _LOGIN_HINT) from None
+        raise SystemExit("秀米 API 返回非 JSON 响应（可能是网络错误或登录状态异常）。"
+                         + _LOGIN_HINT) from None
+    if _auth_error(result):
+        raise SystemExit("秀米返回登录或鉴权失败。" + _LOGIN_HINT)
+    return result
 
 
 # 这些是实测撞过的状态码，直接把「怎么办」写进报错，省得再翻文档。
 _HTTP_HINTS = {
-    401: "登录已过期。重新从浏览器取一次 cookie：`xiumi_cli.py login`",
-    403: "没有权限访问这篇图文（不是你的号，或者链接失效了）",
+    401: "登录已过期。" + _LOGIN_HINT,
+    403: "可能没有图文访问权限，也可能是登录状态失效。先运行 xiumi_cli.py auth-check；若会话失效再 login。",
+    419: "会话可能已失效。" + _LOGIN_HINT,
     404: "这篇图文不存在，或者已经被删了。用 `xiumi_cli.py list` 看现有编号",
     429: "请求太频繁被限流，等几十秒再试",
     500: "秀米服务端出错，通常等一会儿重试就好",
@@ -136,12 +204,9 @@ def _explain_http(code: int, raw: str, path: str) -> str:
     hint = _HTTP_HINTS.get(code)
     if hint is None and 500 <= code < 600:
         hint = "服务端错误，稍后重试"
-    head = f"秀米返回 HTTP {code}（{path}）"
+    head = f"秀米返回 HTTP {code}（{path.split(chr(63), 1)[0]}）"
     if hint:
         head += "\n" + hint
-    body = (raw or "").strip()
-    if body:
-        head += "\n服务端原话：" + body[:300]
     return head
 
 

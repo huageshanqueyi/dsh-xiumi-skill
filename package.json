@@ -1,6 +1,6 @@
 {
   "name": "dsh-xiumi-skill",
-  "version": "1.7.1",
+  "version": "1.8.0",
   "description": "秀米 / 微信公众号推文技能包：随包注册 xiumi-wechat-article 技能，覆盖读已有文章改稿（走秀米接口）、写稿、部门排版规范、封面配图、生成可粘贴的公众号 HTML、发布前质检。",
   "type": "module",
   "main": "lib/index.js",
@@ -22,7 +22,9 @@
     "README.md",
     "README.en.md",
     "LICENSE",
-    "tools"
+    "tools",
+    "README.ja.md",
+    "CHANGELOG.md"
   ],
   "dsh": {
     "bundle": {
@@ -46,7 +48,21 @@
   },
   "scripts": {
     "test": "node test/run-all.mjs",
-    "test:dsh": "node test/dsh-host-smoke.mjs"
+    "test:dsh": "node test/dsh-host-smoke.mjs",
+    "test:skill": "python -B test/skill-smoke.py && python -B test/test_xiumi_auth.py && python -B test/test_xiumi_browser.py"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/huageshanqueyi/dsh-xiumi-skill.git"
+  },
+  "homepage": "https://github.com/huageshanqueyi/dsh-xiumi-skill#readme",
+  "bugs": {
+    "url": "https://github.com/huageshanqueyi/dsh-xiumi-skill/issues"
+  },
+  "author": "huageshanqueyi",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org"
+  }
 }

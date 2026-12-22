@@ -77,7 +77,7 @@ console.log('parseSkillFile');
 	check('name 解析正确', parsed.name === 'xiumi-wechat-article', parsed.name);
 	check('description 非空', parsed.description.length > 100, String(parsed.description.length));
 	check('whenToUse 解析', parsed.whenToUse?.startsWith('用户在本轮明确要求'), parsed.whenToUse ?? '');
-	check('metadata 嵌套解析', parsed.metadata?.version === '1.6.0', JSON.stringify(parsed.metadata));
+	check('metadata 嵌套解析', parsed.metadata?.version === JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version, JSON.stringify(parsed.metadata));
 	check('invocation 默认可见', parsed.invocation.modelInvocable === true);
 	check('正文从 # 开始', parsed.content.startsWith('# 秀米公众号推文流水线'), parsed.content.slice(0, 20));
 

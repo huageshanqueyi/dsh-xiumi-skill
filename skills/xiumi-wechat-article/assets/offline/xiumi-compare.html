@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>秀米双栏改稿对比器</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;background:#f5f4ef;color:#25251e;margin:0;padding:22px}
+h1{margin:0;color:#202e25}p{margin:8px 0}button,select,input,textarea{font:inherit}button{cursor:pointer;border:1px solid #54725d;border-radius:7px;background:#fff;color:#26523f;padding:8px}button:hover{background:#e2ebdf}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+fieldset{min-width:0;background:#fff;border:1px solid #cbd5c8;border-radius:12px;padding:10px}
+textarea{width:100%;min-height:90px;resize:vertical;margin-top:8px}input{max-width:100%}
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(230px,.75fr);gap:10px;align-items:start}
+.phone{width:min(100%,var(--phone,375px));margin:auto;background:white;border:1px solid #b9c4b6;border-radius:14px;overflow:hidden}
+.phone h2{font-size:14px;text-align:center;margin:0;background:#e8eee8;padding:8px}
+iframe{width:100%;height:650px;border:0;display:block;background:#fff}
+aside{background:#fff;border:1px solid #cbd5c8;border-radius:12px;padding:12px}
+#issues{display:grid;gap:7px;max-height:590px;overflow:auto}
+#issues button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#summary,#error{min-height:1.5em}#error{color:#a22920}
+@media(max-width:1000px){.stage{grid-template-columns:1fr 1fr}aside{grid-column:1/-1;grid-row:1}.phone{max-width:100%}}
+@media(max-width:570px){body{padding:10px}.controls{grid-template-columns:1fr}.stage{gap:5px}iframe{height:440px}}
+</style>
+<h1>秀米改稿对比器</h1>
+<p>导入改稿前后的 HTML。正文、图片引用和可识别的行内排版分开比较；点击差异定位。文件只在本地浏览器中处理，外部图片不加载。</p>
+<p><a href="xiumi-preflight.html">打开发布前排版质检</a></p>
+<div class="controls">
+<fieldset><legend>改稿前</legend><input id="oldFile" type="file" accept=".html,.htm,text/html"><textarea id="oldInput" placeholder="或粘贴改稿前 HTML" aria-label="改稿前 HTML"></textarea></fieldset>
+<fieldset><legend>改稿后</legend><input id="newFile" type="file" accept=".html,.htm,text/html"><textarea id="newInput" placeholder="或粘贴改稿后 HTML" aria-label="改稿后 HTML"></textarea></fieldset>
+</div>
+<div class="toolbar">
+<button id="compare">开始对比</button><button id="demo">加载示例</button>
+<label>手机宽度 <select id="width"><option>375</option><option>414</option></select> px</label>
+</div>
+<div id="error" role="alert"></div>
+<div class="stage">
+<div class="phone"><h2>改稿前</h2><iframe id="oldFrame" sandbox="allow-same-origin" title="改稿前预览"></iframe></div>
+<div class="phone"><h2>改稿后</h2><iframe id="newFrame" sandbox="allow-same-origin" title="改稿后预览"></iframe></div>
+<aside><h2>差异列表</h2><p id="summary" aria-live="polite">等待对比</p><div id="issues"></div></aside>
+</div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const MAX=3*1024*1024, MAX_BLOCKS=1000;
+const allowed=new Set('article section div main header footer p span h1 h2 h3 h4 h5 h6 b strong i em u s del mark small sub sup br hr blockquote pre code ul ol li table thead tbody tfoot tr td th figure figcaption a img'.split(' '));
+const blocked=new Set('script style template iframe frame object embed svg math noscript link meta base audio video source form input button textarea select'.split(' '));
+const props='color background-color font-size font-weight font-style font-family line-height letter-spacing text-align text-indent text-decoration white-space word-break overflow-wrap margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left border-top-width border-right-width border-bottom-width border-left-width border-top-color border-right-color border-bottom-color border-left-color border-top-style border-right-style border-bottom-style border-left-style border-radius width min-width max-width height max-height vertical-align border-collapse border-spacing'.split(' ');
+const blockTags=new Set('p h1 h2 h3 h4 h5 h6 li blockquote pre td th figcaption img hr'.split(' '));
+const normalize=s=>s.normalize('NFC').replace(/\s+/g,' ').trim();
+function prepare(raw){
+  if(new Blob([raw]).size>MAX)throw Error('单个 HTML 上限 3 MB');
+  const t=document.createElement('template');t.innerHTML=raw;
+  const safe=document.createElement('div');const imageKeys=new WeakMap();
+  function clone(node,dst){
+    if(node.nodeType===3){dst.append(document.createTextNode(node.data));return}
+    if(node.nodeType!==1)return;
+    const tag=node.localName;if(blocked.has(tag)||node.namespaceURI!=='http://www.w3.org/1999/xhtml')return;
+    if(!allowed.has(tag)){for(const n of node.childNodes)clone(n,dst);return}
+    let out=document.createElement(tag);
+    if(tag==='img'){
+      const src=node.getAttribute('src')||'', alt=node.getAttribute('alt')||'';
+      if(/^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-zA-Z0-9+/=\r\n]+$/i.test(src)){out.src=src;out.alt=alt}
+      else{out=document.createElement('span');out.className='image-placeholder';out.textContent='〔图片占位'+(alt?'：'+alt.slice(0,100):'')+'〕';}
+      imageKeys.set(out,JSON.stringify([src,alt,node.getAttribute('width')||'',node.getAttribute('height')||'']));
+    }
+    const style=document.createElement('span').style;style.cssText=node.getAttribute('style')||'';
+    for(const prop of props){const v=style.getPropertyValue(prop);if(v&&!/[\\<>]|(?:url|var|attr|env|image-set)\s*\(/i.test(v))out.style.setProperty(prop,v);}
+    if(tag==='a')out.removeAttribute('href');
+    if(tag==='td'||tag==='th')for(const key of ['colspan','rowspan']){const v=node.getAttribute(key);if(v&&/^[1-9]\d?$/.test(v))out.setAttribute(key,v)}
+    if(tag!=='img')for(const n of node.childNodes)clone(n,out);
+    dst.append(out);
+  }
+  for(const n of t.content.childNodes)clone(n,safe);
+  const blocks=[];
+  function signature(n){
+    if(n.nodeType!==1)return '';
+    const name=imageKeys.has(n)?'img':n.localName;
+    return name+'['+props.map(p=>n.style.getPropertyValue(p)).join('|')+']'+[...n.children].map(signature).join('');
+  }
+  function getText(n){if(n.nodeType===3)return n.data;if(imageKeys.has(n))return '';return [...n.childNodes].map(getText).join('');}
+  function add(n){
+    if(blocks.length>=MAX_BLOCKS)throw Error('单篇最多比较 '+MAX_BLOCKS+' 个可识别内容块');
+    const images=[n,...n.querySelectorAll('*')].filter(x=>imageKeys.has(x)).map(x=>imageKeys.get(x));
+    const text=normalize(getText(n));
+    if(!text&&!images.length&&n.localName!=='hr')return;
+    const parents=[];for(let p=n.parentElement;p&&p!==safe;p=p.parentElement)parents.push(p.localName+'['+props.map(x=>p.style.getPropertyValue(x)).join('|')+']');
+    const id='part-'+blocks.length;n.id=id;
+    blocks.push({id,text,images:JSON.stringify(images),kind:images.length&&!text?'image':n.localName==='hr'?'rule':'text',format:signature(n)+'/'+parents.join('/')});
+  }
+  function walk(n){
+    if(imageKeys.has(n)||blockTags.has(n.localName)){
+      // Nested article paragraphs in blockquote/list/table cells are compared individually.
+      if(!imageKeys.has(n)&&n.querySelector('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,figcaption')){for(const child of n.children)walk(child);return;}
+      add(n);return;
+    }
+    const children=[...n.children], direct=[...n.childNodes].filter(x=>x.nodeType===3&&x.textContent.trim());
+    if(direct.length||(!children.length&&normalize(n.textContent))) {add(n);return;}
+    if(children.length&&children.every(x=>!imageKeys.has(x)&&!blockTags.has(x.localName)&&!x.querySelector('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,figcaption,img,.image-placeholder'))&&normalize(n.textContent)){add(n);return}
+    for(const child of children)walk(child);
+  }
+  const hasStructure=[...safe.children].some(x=>blockTags.has(x.localName)||x.querySelector('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,figcaption,img,.image-placeholder'));
+  if(!hasStructure&&normalize(safe.textContent)){
+    const wrapper=document.createElement('div');wrapper.append(...safe.childNodes);safe.append(wrapper);add(wrapper);
+  }else for(const child of safe.children)walk(child);
+  return {blocks,html:safe.innerHTML};
+}
+function tokens(s){const chars=Array.from(s);return new Set(chars.length<2?chars:chars.slice(0,-1).map((c,i)=>c+chars[i+1]))}
+function similar(a,b){
+  if(a.kind!==b.kind)return 0;
+  if(a.text===b.text&&a.images===b.images)return 1;
+  if(a.kind==='image')return .55;
+  if(!a.text||!b.text)return 0;
+  const x=a.tokens,y=b.tokens;let common=0;for(const s of x)if(y.has(s))common++;
+  return 2*common/(x.size+y.size||1);
+}
+function diff(a,b){
+  a=a.map(x=>({...x,tokens:tokens(x.text)}));b=b.map(x=>({...x,tokens:tokens(x.text)}));
+  const m=a.length,n=b.length,w=n+1, dp=new Float32Array((m+1)*w), op=new Uint8Array((m+1)*w);
+  for(let i=1;i<=m;i++){dp[i*w]=i;op[i*w]=1}
+  for(let j=1;j<=n;j++){dp[j]=j;op[j]=2}
+  for(let i=1;i<=m;i++)for(let j=1;j<=n;j++){
+    const k=i*w+j, x=a[i-1],y=b[j-1],s=similar(x,y),sub=dp[k-w-1]+(s===1?0:s>=.34?.95+(1-s)*.5:2.1),del=dp[k-w]+1,ins=dp[k-1]+1;
+    if(sub<=del&&sub<=ins){dp[k]=sub;op[k]=3}else if(del<=ins){dp[k]=del;op[k]=1}else{dp[k]=ins;op[k]=2}
+  }
+  let i=m,j=n;const out=[];
+  while(i||j){let o=op[i*w+j];if(o===3){let x=a[--i],y=b[--j],types=[];
+    if(x.text!==y.text)types.push('正文');
+    if(x.images!==y.images)types.push('图片');
+    if(x.format!==y.format)types.push('排版');
+    if(types.length)out.push({types,old:x,new:y});
+  }else if(o===1){out.push({types:['删除'],old:a[--i]})}else{out.push({types:['新增'],new:b[--j]})}}
+  return out.reverse();
+}
+const frameStyle='body{margin:0;padding:12px 0;font:16px/1.8 system-ui,sans-serif;color:#000;overflow-wrap:anywhere}*{max-width:100%;box-sizing:border-box}.image-placeholder{display:inline-block;background:#eee;border:1px dashed #aaa;padding:12px;color:#666}img{height:auto}pre{white-space:pre-wrap}[data-hit]{outline:3px solid #b26a3b;outline-offset:3px;background-color:#fff1d7!important}';
+function load(frame,doc){return new Promise(resolve=>{frame.onload=()=>resolve();frame.srcdoc='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><style>'+frameStyle+'</style><body>'+doc.html+'</body></html>'})}
+function highlight(frame,block){
+ const doc=frame.contentDocument; if(!doc)return;
+ doc.querySelectorAll('[data-hit]').forEach(n=>n.removeAttribute('data-hit'));
+ if(block){const el=doc.getElementById(block.id);if(el){el.setAttribute('data-hit','');el.scrollIntoView({block:'center',behavior:'smooth'})}}
+}
+let running=false;
+async function run(){
+ if(running)return;running=true;$('compare').disabled=true;$('demo').disabled=true;$('error').textContent='';
+ try{
+   const a=prepare($('oldInput').value),b=prepare($('newInput').value),changes=diff(a.blocks,b.blocks);
+   $('issues').replaceChildren();$('summary').textContent='正在生成预览…';
+   await Promise.all([load($('oldFrame'),a),load($('newFrame'),b)]);
+   $('summary').textContent=a.blocks.length+' → '+b.blocks.length+' 个内容块 · '+changes.length+' 项变化';
+   if(!changes.length){$('issues').textContent='未发现可识别的变化。';return}
+   for(const change of changes){const btn=document.createElement('button'),x=change.new||change.old;btn.textContent='【'+change.types.join(' / ')+'】'+(x.text.slice(0,40)||(x.kind==='image'?'图片':'分隔线'));btn.addEventListener('click',()=>{highlight($('oldFrame'),change.old);highlight($('newFrame'),change.new)});$('issues').append(btn)}
+ }catch(e){$('error').textContent='无法对比：'+e.message}
+ finally{running=false;$('compare').disabled=false;$('demo').disabled=false}
+}
+for(const [f,inp] of [['oldFile','oldInput'],['newFile','newInput']])$(f).onchange=async()=>{try{const file=$(f).files[0];if(!file)return;if(file.size>MAX)throw Error('单个 HTML 上限 3 MB');$(inp).value=await file.text()}catch(e){$('error').textContent=e.message}finally{$(f).value=''}};
+$('compare').onclick=run;
+$('width').onchange=()=>document.documentElement.style.setProperty('--phone',$('width').value+'px');
+$('demo').onclick=()=>{$('oldInput').value='<p style="font-size:16px">欢迎阅读校园文章。</p><p>这是一段不变的正文。</p><p style="line-height:1.8">排版示例。</p><p><img src="old.jpg" alt="活动照片"></p><p>感谢关注。</p>';$('newInput').value='<p style="font-size:16px">欢迎阅读校园新文章。</p><p>这里插入一段介绍。</p><p>这是一段不变的正文。</p><p style="line-height:1.5">排版示例。</p><p><img src="new.jpg" alt="活动照片"></p><p>感谢关注。</p>';run()};
+</script>
+</html>
