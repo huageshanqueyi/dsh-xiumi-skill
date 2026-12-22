@@ -1,4 +1,4 @@
-**English** · [简体中文](README.md)
+[简体中文](README.md) · **English** · [日本語](README.ja.md)
 
 # dsh-xiumi-skill
 
