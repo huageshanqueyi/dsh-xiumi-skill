@@ -1,0 +1,187 @@
+<!doctype html>
+<!-- Embedded demo: dsh-xiumi-skill assets/sample-article.md
+MIT License
+
+Copyright (c) 2026 dsh-xiumi-skill contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-->
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>发文前检查 · 秀米排版助手</title>
+<style>
+:root{color-scheme:light;--ink:#202820;--muted:#526054;--line:#dbe2d9;--accent:#285640;--paper:#fffefa;--bg:#f3f5ef}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1050px;margin:auto;padding:30px 20px 50px}.eyebrow,.panel-label{letter-spacing:.09em;font-weight:750;font-size:12px;color:var(--accent)}h1{font-size:clamp(32px,5vw,48px);line-height:1.1;margin:10px 0}h2{font-size:18px;margin:0}.sub,.note,.meta{color:var(--muted)}.sub{margin:0 0 22px}.box,.panel{background:var(--paper);border:1px solid var(--line);border-radius:20px}.box{padding:16px 19px;margin-bottom:17px;border-style:dashed}.box.over{outline:3px solid #579671}.toolbar,.switch{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.box .note{margin:8px 0 0}.note,.meta{font-size:13px}button{font:inherit;border:1px solid #c5d2c7;border-radius:9px;padding:8px 12px;cursor:pointer;color:var(--ink);background:#fff}button:hover{background:#edf5ed}button:focus-visible,textarea:focus-visible{outline:2px solid #448365;outline-offset:2px}.primary,button[aria-pressed=true]{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover,button[aria-pressed=true]:hover{background:#31694e}.grid{display:grid;grid-template-columns:1.13fr 1fr;gap:17px;align-items:start}.panel{min-width:0;overflow:hidden}.bar{padding:15px 17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.switch button{font-size:13px;padding:4px 8px}.stage{background:#e9eee7;padding:15px 6px;text-align:center}.phone{width:375px;max-width:100%;margin:auto;border:1px solid #ccd6ce;border-radius:17px;background:white;overflow:hidden}.phone iframe{display:block;width:100%;height:522px;border:0;background:white}.panel footer{padding:9px 16px;text-align:center}.result{padding:15px;max-height:595px;overflow:auto}.result ol{list-style:none;padding:0;margin:0;display:grid;gap:9px}.result li{min-width:0}.issue{display:block;width:100%;text-align:left;padding:10px 12px;border-color:#e4d9c9;background:#fffaf1;overflow-wrap:anywhere}.issue[aria-current=true]{border-color:#3f7b57;background:#eff8ee}.issue b{display:block}.issue span{display:block;color:var(--muted);font-size:13px}.tag{color:#794611;background:#f9ecd9;border-radius:20px;padding:3px 9px;font-size:13px}.tag.ok{background:#e8f2e8;color:#254e33}.empty{padding:14px;background:#edf4eb;border-radius:12px}details{margin-top:10px}summary{cursor:pointer;color:var(--accent);width:fit-content}textarea{width:100%;max-width:100%;min-height:106px;display:block;margin:8px 0;padding:8px;border-radius:8px;border:1px solid #b7c6b9}#error{color:#a12926;margin:4px 0 0}.sr{position:absolute;width:1px;height:1px;clip:rect(0,0,0,0);overflow:hidden}@media(max-width:730px){main{padding:22px 10px 35px}.grid{grid-template-columns:1fr}.phone iframe{height:430px}.result{max-height:none}.box,.bar{padding:12px}.stage{padding:8px 6px}}
+</style></head><body><main>
+<header><div class="eyebrow">秀米排版助手 / 原型</div><h1>发文前检查</h1><p class="sub">在手机宽度下看效果，发现不合规的段落就点过去。</p></header>
+<section class="box" id="drop" aria-label="导入稿件"><div class="toolbar"><input type="file" id="file" accept=".html,.htm,text/html" hidden><button class="primary" id="choose">选择 HTML</button><button id="demo">加载仓库示例</button><button id="bad">试试含错误的示例</button></div><p class="note">可拖入 HTML。稿件在当前页面处理，不上传；外链图片仅显示占位。</p><details><summary>或粘贴 HTML</summary><textarea id="paste" spellcheck="false" aria-label="粘贴 HTML 源码" placeholder="在这里粘贴 HTML 源码"></textarea><button id="import">检查这段 HTML</button></details><p id="error" role="alert"></p></section>
+<div class="grid"><section class="panel" aria-labelledby="preview-title"><div class="bar"><div><div class="panel-label">01 / 预览</div><h2 id="preview-title">手机效果</h2></div><div class="switch" role="group" aria-label="选择预览宽度"><button data-width="375" aria-pressed="true">375px</button><button data-width="414" aria-pressed="false">414px</button></div></div><div class="stage" id="stage"><div class="phone" id="phone"><iframe title="稿件手机预览" id="frame" sandbox="allow-same-origin"></iframe></div></div><footer class="note">按所选宽度模拟；窄屏自动适配，效果不等同于公众号实机。</footer></section>
+<section class="panel" aria-labelledby="result-title"><div class="bar"><div><div class="panel-label">02 / 检查</div><h2 id="result-title">部门规范</h2><div class="meta" id="source"></div></div><span class="tag" id="badge"></span></div><div class="result" id="result"></div><footer class="note">首版按插件的 dept 规则核对正文与段距，不检查封面或摘要。</footer></section></div><div class="sr" id="announce" role="status"></div>
+</main><script>
+"use strict";
+const $=id=>document.getElementById(id), frame=$("frame");
+const demo="\u003csection style=\"max-width:677px;margin:0 auto;padding:0 15px;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;font-family:-apple-system,BlinkMacSystemFont,'Helvetica Neue','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;word-break:break-word;\"\u003e\n\u003csection style=\"margin:8px 0 24px;padding:16px 18px;background:#F5F5F5;border-radius:0px;\"\u003e\u003cp style=\"margin:0;text-indent:2em;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e我把同一篇稿子用三种参数排了三遍，发给同事盲选。他们选中的那版，只改了行高、字距和段距。\u003c/p\u003e\u003c/section\u003e\n\u003ch2 style=\"margin:24px 0 12px;font-size:18px;line-height:1.6;color:#000000;font-weight:700;letter-spacing:1px;\"\u003e一、先看一组对照\u003c/h2\u003e\n\u003cp style=\"margin:0 0 8px;text-indent:2em;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e多数人调排版，第一步是换模板、换颜色、换字体。这三件事对「看起来干净」的贡献，其实排不进前三。\u003c/p\u003e\n\u003cp style=\"margin:0 0 8px;text-indent:2em;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e真正决定观感的是三个数字：\u003cstrong style=\"font-weight:700;color:#000000;\"\u003e行高\u003c/strong\u003e、\u003cstrong style=\"font-weight:700;color:#000000;\"\u003e字距\u003c/strong\u003e、\u003cstrong style=\"font-weight:700;color:#000000;\"\u003e段距\u003c/strong\u003e。它们决定了文字块是「挤成一团」还是「呼吸得开」。\u003c/p\u003e\n\u003csection style=\"margin:24px 0;padding:44px 16px;background:#F5F5F5;border:1px dashed #D9D9D9;border-radius:0px;text-align:center;\"\u003e\u003cp style=\"margin:0 0 8px;font-size:13px;line-height:1.6;color:#595959;letter-spacing:1px;\"\u003e图 1\u003c/p\u003e\u003cp style=\"margin:0;font-size:14px;line-height:1.8;color:#000000;\"\u003e同一段文字的三版参数对照\u003c/p\u003e\u003c/section\u003e\n\u003ch2 style=\"margin:24px 0 12px;font-size:18px;line-height:1.6;color:#000000;font-weight:700;letter-spacing:1px;\"\u003e二、三个参数的具体值\u003c/h2\u003e\n\u003cp style=\"margin:0 0 8px;text-indent:2em;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e\u003cspan style=\"background:#FBEAEA;padding:0 2px;border-radius:2px;\"\u003e行高 1.8、字距 0.5px、段距 1em\u003c/span\u003e，这三个值在手机上几乎不会出错。\u003c/p\u003e\n\u003csection style=\"margin:12px 0 20px;\"\u003e\u003csection style=\"margin:0 0 8px;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e\u003cspan style=\"color:#C0000A;font-weight:700;margin-right:8px;\"\u003e·\u003c/span\u003e行高低于 1.6，两行会黏在一起；高于 2.0，读者会找不到下一行。\u003c/section\u003e\u003csection style=\"margin:0 0 8px;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e\u003cspan style=\"color:#C0000A;font-weight:700;margin-right:8px;\"\u003e·\u003c/span\u003e字距主要解决中英混排的「结块」问题，0.5px 足够，1px 就显得松。\u003c/section\u003e\u003csection style=\"margin:0 0 8px;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e\u003cspan style=\"color:#C0000A;font-weight:700;margin-right:8px;\"\u003e·\u003c/span\u003e段距用 1em（16px）而不是空行，空行在微信里会被合并。\u003c/section\u003e\u003c/section\u003e\n\u003csection style=\"margin:24px 0;padding:18px 16px;background:#FFFFFF;border:1px solid #D9D9D9;border-radius:0px;\"\u003e\u003cp style=\"margin:0 0 10px;font-size:17px;font-weight:700;color:#000000;\"\u003e为什么是 1.8\u003c/p\u003e\u003cp style=\"margin:0;text-indent:2em;font-size:15px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e16px 字号 × 1.8 = 28.8px 行高。这个值刚好让汉字上下的留白接近半个字高，是中文屏幕阅读最舒服的区间。\u003c/p\u003e\u003c/section\u003e\n\u003ch2 style=\"margin:24px 0 12px;font-size:18px;line-height:1.6;color:#000000;font-weight:700;letter-spacing:1px;\"\u003e三、容易忽略的两件事\u003c/h2\u003e\n\u003csection style=\"margin:20px 0;padding:14px 16px;background:#FBEAEA;border-left:3px solid #C0000A;border-radius:0 8px 8px 0;\"\u003e\u003cp style=\"margin:0;text-indent:2em;font-size:15px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e不要在段落里手动加空格来「撑开」文字。微信会吃掉首尾空格，中英之间也会错位，统一用 letter-spacing。\u003c/p\u003e\u003c/section\u003e\n\u003cp style=\"margin:0 0 8px;text-indent:2em;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e第二件事是\u003cstrong style=\"font-weight:700;color:#000000;\"\u003e段长\u003c/strong\u003e。手机屏一行大约 17–19 个汉字，一段超过 4 行就会劝退。把长段拆成 3 行一段，阅读完成率会明显上升。\u003c/p\u003e\n\u003csection style=\"margin:24px 0;padding:2px 0 2px 16px;border-left:3px solid #C0000A;\"\u003e\u003cp style=\"margin:0 0 8px;font-size:16px;line-height:1.9;color:#595959;letter-spacing:1px;\"\u003e排版不是让页面变好看，是让读者少做一次判断。\u003c/p\u003e\u003c/section\u003e\n\u003ch2 style=\"margin:24px 0 12px;font-size:18px;line-height:1.6;color:#000000;font-weight:700;letter-spacing:1px;\"\u003e四、今天就改这三个值\u003c/h2\u003e\n\u003cp style=\"margin:0 0 8px;text-indent:2em;font-size:16px;line-height:1.8;letter-spacing:1px;color:#000000;text-align:justify;\"\u003e打开你上一篇推文，只改行高、字距、段距，再发一次预览。差别会比换十套模板更明显。\u003c/p\u003e\n\u003csection style=\"margin:40px 0 8px;padding-top:24px;border-top:1px dashed #D9D9D9;text-align:center;\"\u003e\u003cp style=\"margin:0;text-indent:2em;font-size:14px;line-height:1.9;letter-spacing:1px;color:#595959;text-align:center;\"\u003e如果这篇有用，转给那个总在改稿的人。下周三聊「封面为什么总被裁」。\u003c/p\u003e\u003c/section\u003e\n\u003c/section\u003e\n";
+const tags=new Set("article section div main header footer p span h1 h2 h3 h4 h5 h6 b strong i em u s del mark small sub sup br hr blockquote pre code ul ol li table thead tbody tfoot tr td th figure figcaption a img".split(" "));
+const discard=new Set("script style template iframe frame object embed svg math noscript link meta base audio video source".split(" "));
+const props="color background-color font-size font-weight font-style font-family line-height letter-spacing text-align text-indent text-decoration text-decoration-line white-space word-break overflow-wrap margin-top margin-right margin-bottom margin-left padding-top padding-right padding-bottom padding-left border-top-width border-right-width border-bottom-width border-left-width border-top-color border-right-color border-bottom-color border-left-color border-top-style border-right-style border-bottom-style border-left-style border-radius width min-width max-width height max-height vertical-align border-collapse border-spacing overflow-x".split(" ");
+function prepare(raw){
+ const template=document.createElement("template");template.innerHTML=raw;
+ const clean=document.createElement("div"), probe=document.createElement("span");
+ const warnings=new Map();let images=0;
+ function warn(label){warnings.set(label,true)}
+ for(const [sel,msg] of [["script","含脚本：已忽略，不会运行"],["style","含样式表：预览仅保留安全的行内样式"],["[class]","使用了 class：粘贴到公众号后可能失效"],["ul,li","使用了列表标签：粘贴后需复核项目符号"]]){
+  if(template.content.querySelector(sel))warn(msg);
+ }
+ function copy(node,to){
+  if(node.nodeType===3){to.append(document.createTextNode(node.data));return}
+  if(node.nodeType!==1)return;
+  const tag=node.localName;
+  if(discard.has(tag)||node.namespaceURI!=="http://www.w3.org/1999/xhtml")return;
+  if(!tags.has(tag)){for(const n of node.childNodes)copy(n,to);return}
+  let out=document.createElement(tag);
+  if(tag==="img"){
+   const src=node.getAttribute("src")||"";
+   const alt=node.getAttribute("alt")||"图片";
+   if(/^data:image\/(?:png|jpe?g|gif|webp|avif);base64,[a-zA-Z0-9+/=\r\n]+$/i.test(src)){
+    out.setAttribute("src",src);out.setAttribute("alt",alt);
+   }else{
+    images++;out=document.createElement("span");out.setAttribute("data-placeholder","");
+    out.textContent="〔图片占位： "+alt.slice(0,100)+"〕";
+    if(/^https?:/i.test(src))warn("含外链图片：本页不加载，发布前需复核");
+    to.append(out);return;
+   }
+  }
+  probe.style.cssText=node.getAttribute("style")||"";
+  for(const prop of props){
+   const v=probe.style.getPropertyValue(prop);
+   if(v&&!/[\\<>]|(?:url|var|attr|env)\s*\(/i.test(v))out.style.setProperty(prop,v);
+  }
+  for(const attr of ["colspan","rowspan"]){const v=node.getAttribute(attr);if(v&&/^[1-9]\d?$/.test(v))out.setAttribute(attr,v)}
+  for(const n of node.childNodes)copy(n,out);
+  to.append(out);
+ }
+ for(const n of template.content.childNodes)copy(n,clean);
+ return {clean,warnings:[...warnings.keys()],images};
+}
+function value(el,prop){
+ for(let x=el;x&&x!==el.ownerDocument.body;x=x.parentElement){
+  const v=x.style.getPropertyValue(prop).trim().toLowerCase();
+  if(v&&!["inherit","unset","revert"].includes(v))return v;
+ }
+ return "";
+}
+const nearly=(a,b)=>Math.abs(a-b)<0.06;
+const px=s=>/^-?(?:\d+\.?\d*|\.\d+)px$/.test(s)?parseFloat(s):s==="0"?0:NaN;
+const bodyRules=[
+ ["字号","font-size","16px",s=>nearly(px(s),16)],
+ ["行距","line-height","1.8",(s,p)=>s==="180%"||(/^\d*\.?\d+$/.test(s)&&nearly(Number(s),1.8))||nearly(px(s),px(value(p,"font-size"))*1.8)],
+ ["字距","letter-spacing","1px",s=>nearly(px(s),1)],
+ ["文字颜色","color","纯黑 #000000",s=>["#000000","#000","black","rgb(0,0,0)","rgba(0,0,0,1)"].includes(s.replace(/\s/g,""))],
+ ["对齐","text-align","两端对齐（justify）",s=>s==="justify"],
+ ["首行缩进","text-indent","2em",(s,p)=>s==="2em"||nearly(px(s),px(value(p,"font-size"))*2)],
+ ["段后距","margin-bottom","8px",s=>nearly(px(s),8),true]
+];
+function check(doc){
+ const root=[...doc.body.querySelectorAll("section")].find(n=>n.style.maxWidth==="677px");
+ const texts=root?[...root.children].filter(n=>n.localName==="p"):[...doc.body.querySelectorAll("p")].filter(n=>!n.closest("blockquote,figcaption,td,th,pre"));
+ const paras=texts.filter(n=>n.textContent.trim()&&!/^▲\s*/.test(n.textContent.trim()));
+ const issues=[];let i=0;
+ function issue(n,title,actual,expected,part){
+  if(!n.dataset.loc)n.dataset.loc="target-"+(++i);
+  issues.push({id:n.dataset.loc,title,detail:"当前："+(actual||"未显式设置")+" · 应为："+expected,part});
+ }
+ paras.forEach((p,index)=>{
+  const part="第 "+(index+1)+" 段 · "+p.textContent.trim().replace(/\s+/g," ").slice(0,24);
+  for(const [label,prop,expected,test,own] of bodyRules){
+   const actual=own?p.style.getPropertyValue(prop).trim():value(p,prop);
+   if(!test(actual,p))issue(p,label,actual,expected,part);
+  }
+ });
+ if(root){
+  const left=px(root.style.paddingLeft),right=px(root.style.paddingRight);
+  if(!(left>=10&&left<=20&&right>=10&&right<=20))issue(root,"文章左右边距",[root.style.paddingLeft,root.style.paddingRight].filter(Boolean).join(" / "),"两侧各 10–20px","整篇");
+ }
+ for(const el of doc.body.querySelectorAll("p,figcaption")){
+  if(/^▲\s*/.test(el.textContent.trim())&&!nearly(px(value(el,"font-size")),14))issue(el,"图注字号",value(el,"font-size"),"14px",el.textContent.trim().slice(0,24));
+ }
+ return {issues,count:paras.length};
+}
+function render(raw,name){
+ if(!raw.trim()){$("error").textContent="没有可检查的内容。";return}
+ if(new Blob([raw]).size>3*1024*1024){$("error").textContent="原型暂支持不超过 3 MB 的 HTML。";return}
+ const {clean,warnings,images}=prepare(raw);
+ if(!clean.textContent.trim()&&!clean.querySelector("img")){$("error").textContent="没有读到可预览的正文。";return}
+ $("error").textContent="";$("source").textContent=name;$("result").textContent="正在检查…";
+ frame.onload=()=>{
+  const doc=frame.contentDocument;if(!doc?.body?.hasAttribute("data-preview"))return;
+  const {issues,count}=check(doc), result=$("result"), badge=$("badge");
+  result.replaceChildren();
+  const total=issues.length+warnings.length;
+  badge.textContent=total?total+" 项提示":count?"未发现问题":"无可查正文";
+  badge.classList.toggle("ok",total===0&&count>0);
+  $("announce").textContent="已检查 "+count+" 个正文段落，"+total+" 项提示";
+  const info=document.createElement("p");info.className="meta";
+  info.textContent="已检查 "+count+" 个正文段落"+(images?" · "+images+" 张图使用占位":"");
+  if(!count)info.textContent+="。未识别到带文字的正文段落。";
+  result.append(info);
+  if(!total&&count){const p=document.createElement("div");p.className="empty";p.textContent="本页覆盖的规则未发现问题。";result.append(p)}
+  const list=document.createElement("ol");
+  for(const obj of issues){
+   const li=document.createElement("li"), b=document.createElement("button"), title=document.createElement("b"), detail=document.createElement("span"), part=document.createElement("span");
+   b.className="issue";title.textContent=obj.title;detail.textContent=obj.detail;part.textContent=obj.part;
+   b.append(title,detail,part);li.append(b);list.append(li);
+   b.onclick=()=>{
+    doc.querySelectorAll("[data-hit]").forEach(n=>n.removeAttribute("data-hit"));
+    list.querySelectorAll("[aria-current]").forEach(n=>n.removeAttribute("aria-current"));
+    const n=doc.getElementById(obj.id)||doc.querySelector('[data-loc="'+obj.id+'"]');if(!n)return;
+    b.setAttribute("aria-current","true");n.setAttribute("data-hit","");
+    frame.contentWindow.scrollTo({top:frame.contentWindow.scrollY+n.getBoundingClientRect().top-75,behavior:"smooth"});
+    if(window.matchMedia("(max-width:730px)").matches)$("stage").scrollIntoView({behavior:"smooth",block:"start"});
+   };
+  }
+  for(const title of warnings){const li=document.createElement("li");li.className="issue";li.textContent=title;list.append(li)}
+  if(list.children.length)result.append(list);
+ };
+ frame.srcdoc='<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><style>body{color:#222;margin:0;padding:14px 0 30px;font-family:system-ui,sans-serif;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}a{text-decoration:underline}[data-placeholder]{display:inline-block;background:#edf2ef;border:1px dashed #becbc1;border-radius:5px;padding:12px 7px;box-sizing:border-box;max-width:100%}[data-hit]{outline:2px solid #459765;outline-offset:3px;background-color:#edf8ee!important}</style></head><body data-preview>'+clean.innerHTML+'</body></html>';
+}
+function errorDemo(){
+ const t=document.createElement("template");t.innerHTML=demo;
+ const p=t.content.querySelector("section").querySelector(":scope > p");
+ p.style.fontSize="15px";p.style.lineHeight="1.5";p.style.marginBottom="3px";
+ return t.innerHTML;
+}
+$("choose").onclick=()=>$("file").click();
+async function fromFile(file){
+ if(!file)return;
+ if(!/\.html?$/i.test(file.name)){$("error").textContent="请选择 .html 或 .htm 文件。";return}
+ if(file.size>3*1024*1024){$("error").textContent="原型暂支持不超过 3 MB 的 HTML。";return}
+ try{render(await file.text(),file.name)}catch{$("error").textContent="读不到这个文件，请试试 UTF-8 编码的 HTML。"}
+}
+$("file").onchange=e=>{fromFile(e.target.files[0]);e.target.value=""};
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("over")};
+$("drop").ondragleave=()=>$("drop").classList.remove("over");
+$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("over");fromFile(e.dataTransfer.files[0])};
+$("demo").onclick=()=>render(demo,"仓库示例 · 排版的差距");
+$("bad").onclick=()=>render(errorDemo(),"演示稿 · 改坏了第一段");
+$("import").onclick=()=>render($("paste").value,"粘贴的 HTML");
+document.querySelectorAll("[data-width]").forEach(b=>{b.onclick=()=>{
+ $("phone").style.width=b.dataset.width+"px";
+ document.querySelectorAll("[data-width]").forEach(x=>x.setAttribute("aria-pressed",String(b===x)));
+}});
+$("bad").click();
+</script></body></html>

@@ -27,6 +27,15 @@ The skill itself:
 - **Checks**: `check_article.py` verifies headline and summary length, outbound links, banned tags, overlong paragraphs and sensitive words, and under `theme: dept` walks the department spec line by line
 - **Editing an existing draft**: `xiumi_cli.py list / check / pull / text / edit / push` with three safeguards — full block-id validation, a `saved_at` concurrency check, and an on-disk recovery file when a save fails
 
+## What's new in 1.8: offline checks and comparison
+
+Two independent HTML tools are included. Open either file locally in a browser; no Xiumi login, Python or article upload is required.
+
+- [Offline layout checks](skills/xiumi-wechat-article/assets/offline/xiumi-preflight.html): import HTML, preview at phone width, and navigate to issues. Covers a subset of the department typography rules, not the full Python checker.
+- [Article comparison](skills/xiumi-wechat-article/assets/offline/xiumi-compare.html): import before/after HTML files, see side-by-side previews, and distinguish text, layout, image and insertion/deletion changes.
+
+Download the HTML files from GitHub, or open them from `assets/offline/` under the skill resource root reported by DSH. GitHub source previews do not execute the pages. Remote images are placeholders; the previews are not exact WeChat client renderings.
+
 ## Install
 
 ```bash
@@ -61,10 +70,13 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
 
+The `xiumi_skill_health` tool reports the active resource root and package/skill versions, and checks known DSH profiles, legacy plugin directories and user/project skill copies. It is read-only and never synchronizes or removes files automatically. Profiles may intentionally use different versions.
+
 ## Tests
 
 ```bash
 npm test
+npm run test:skill
 ```
 
 45 assertions covering frontmatter parsing (quotes, colons, block scalars, invalid names), skill registration and duplicate registration, the six health states (`ready` / `changed` / `invalid` / `unreadable` / `disposed` / `not_registered`), full teardown, and the case where reading `tools` throws and the skill must still register.

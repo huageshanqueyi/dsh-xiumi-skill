@@ -1,7 +1,7 @@
 # 安装 / 迁移说明
 
-这是一个**纯文件技能**：只有 Markdown 说明、一个 HTML 片段模板、三张示例图、三个 Python 脚本。
-没有构建步骤、没有 npm 依赖、没有打包产物，整个目录拷到哪儿都能用。
+技能目录可单独作为文件技能使用：Markdown 说明、HTML 工具、示例图和 Python 脚本随包提供。
+技能本身无需构建或 npm 依赖；完整插件可通过 DSH 注册运行时技能。
 
 - 技能入口：`SKILL.md`（YAML frontmatter 里的 `name` 必须叫 `xiumi-wechat-article`，与目录名一致）
 - 运行时依赖：Python 3.10+；只有 `scripts/prep_images.py`（裁封面/配图）需要 Pillow，`build_wechat.py` 与 `check_article.py` 只用标准库
@@ -33,11 +33,11 @@ C:\Users\<你的用户名>\.dsh\skills\xiumi-wechat-article\SKILL.md
 
 ```powershell
 # Windows
-Expand-Archive .\xiumi-wechat-article-skill-1.6.0.zip -DestinationPath "$HOME\.dsh\skills" -Force
+Expand-Archive .\xiumi-wechat-article-skill-<版本>.zip -DestinationPath "$HOME\.dsh\skills" -Force
 ```
 ```bash
 # macOS / Linux
-unzip xiumi-wechat-article-skill-1.6.0.zip -d ~/.dsh/skills/
+unzip xiumi-wechat-article-skill-<版本>.zip -d ~/.dsh/skills/
 ```
 
 目录结构必须是：
@@ -58,7 +58,7 @@ unzip xiumi-wechat-article-skill-1.6.0.zip -d ~/.dsh/skills/
 1. **目录监听是热的**：新增/改名/删除技能目录会立刻刷新技能目录清单，不用重启 DSH。
 2. 重启会话也能看到——技能清单在首个请求前就注入。
 3. 直接点名试：`/xiumi-wechat-article`，或问一句「用秀米帮我写一篇公众号推文」，能加载出正文即成功。
-4. 脚本自检（无 Pillow 也能跑前两个）：
+4. 脚本自检：加载技能后使用 DSH 返回的 Base directory，或运行 xiumi_skill_health 获取资源根目录。只有手动安装到用户级文件目录时才使用以下示例路径。
 
 ```powershell
 python "$HOME\.dsh\skills\xiumi-wechat-article\scripts\build_wechat.py" --help
@@ -100,10 +100,10 @@ Claude Code、以及其他支持 `SKILL.md` 约定的 agent，把这个文件夹
 
 ## 六、秀米接口需要一次性配置
 
-`xiumi_cli.py` 改的是**你账号里真实存在的图文**，要登录态：
+`xiumi_cli.py` 改的是**你账号里真实存在的图文**，要登录态（先按 SKILL.md Step 5 将实际技能资源根目录设为 `$SKILL`）：
 
 ```bash
-python scripts/xiumi_cli.py login
+python "$SKILL/scripts/xiumi_cli.py" login
 ```
 
 它会把 cookie 和账号 uid 存到 `~/.dsh/xiumi.json`（可用 `$XIUMI_CONFIG` 改位置）。

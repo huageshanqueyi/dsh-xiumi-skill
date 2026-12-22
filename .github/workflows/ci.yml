@@ -1,0 +1,43 @@
+name: Plugin CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Node ${{ matrix.node }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            node: '22.19.0'
+            python: '3.10'
+          - os: ubuntu-latest
+            node: '24.x'
+            python: '3.12'
+          - os: windows-latest
+            node: '24.x'
+            python: '3.12'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      # The JS plugin has no dependencies, and the Python tests only use
+      # fixtures and the standard library. No account or API keys are needed.
+      - run: npm test
+      - run: npm run test:skill

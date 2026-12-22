@@ -149,7 +149,7 @@ await send('Network.enable');
 const { cookies } = await send('Network.getAllCookies');
 const str = cookies.filter(c => /xiumi/i.test(c.domain))
                    .map(c => `${c.name}=${c.value}`).join('; ');
-// str 交给 python scripts/xiumi_cli.py login
+// str 交给 python "$SKILL/scripts/xiumi_cli.py" login
 ```
 
 浏览器需要以 `--remote-debugging-port=9222` 启动，profile 里保持已登录状态。
@@ -176,5 +176,5 @@ angular.element(document.body).injector()
 ```
 
 两段结果写进 `~/.dsh/xiumi.json`（`{"cookie": "...", "uid": "..."}`）后，先跑
-`python scripts/xiumi_cli.py list` 验证；能列出图文就说明 cookie 与 uid 都对。
+`python "$SKILL/scripts/xiumi_cli.py" list` 验证；能列出图文就说明 cookie 与 uid 都对。
 `list` 报 `HTTP 401` 是 cookie 过期，不是 uid 的问题。
