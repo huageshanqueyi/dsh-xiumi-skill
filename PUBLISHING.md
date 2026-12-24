@@ -2,14 +2,14 @@
 
 市场（dshmarket）不读本仓库，它读 **[awesome-dsh-plugin](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin)** 目录；目录又只收**有真实代码、建满 1 天、声明 `dsh.bundle`** 的 GitHub 仓库。所以路径固定为三步，顺序不能颠倒。
 
-## 第 0 步：先确认包名可用
+## 第 0 步：确认当前 npm 版本和维护者
 
 ```bash
 curl -s https://registry.npmjs.org/dsh-xiumi-skill/latest
-# 期望 {"error":"Not found"} 或 404
+# 已发布正式包：应返回版本和维护者信息
 ```
 
-本仓库 2026-12-06 实测可用。若已被占用，改 `package.json` 的 `name`（连同 `lib/index.js` 里的 `plugin: 'dsh-xiumi-skill'`）。
+本包已正式发布到 npm。升级时核对维护者与最新版本，切勿重复发布同一版本。
 
 ## 第 1 步：建仓库
 
@@ -31,9 +31,9 @@ git push -u origin main
 ## 1.8 发布流程
 
 1. 同步 `package.json` 与 `skills/xiumi-wechat-article/SKILL.md` 的版本。
-2. 执行 `npm test`、`npm run test:skill` 和真实 DSH host smoke test；用 `npm pack --dry-run` 核对发布文件，不打包凭据或私有稿件。
+2. 执行 `npm test`、`npm run test:skill`、真实 DSH host smoke test 及隔离 profile tarball 安装、自检与卸载测试；用 `npm pack --dry-run` 核对发布文件，不打包凭据或私有稿件。
 3. 推送正式代码，等待 GitHub Actions CI 通过，再用同名版本 tag（例如 `v1.8.0`）触发 GitHub Release 工作流，生成并上传 npm 格式的 `.tgz`。GitHub Release **不会自动往 npm 发布**。
-4. 若使用 npm 公共分发，须由包维护者登录并确认账号/MFA、包名与权限后执行以下发布操作；不要把令牌提交到仓库或贴进聊天。验证 registry 中的真实版本后，才将 README 和市场安装说明切换到 npm。
+4. npm 公共分发须由包维护者登录并确认账号/MFA、包名与权限后执行以下发布操作；不要把令牌提交到仓库或贴进聊天。验证 registry 中的真实版本后，再确认 README 和市场搜索目录已同步。
 
 ## 第 2 步：发 npm
 
