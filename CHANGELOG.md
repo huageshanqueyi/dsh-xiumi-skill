@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.1
+
+- Explicit DSH compatibility for the 0.3 release candidates and 0.4.0-alpha.1 without changing the Xiumi article workflow.
+- Test real DSH rc.4, rc.5 and alpha.1 host registration, read-only health, isolated CLI profile tarball installation/removal and absence after removal.
+- Run pinned real-host compatibility tests in CI and synchronize package/SKILL metadata and three-language npm installation documentation.
+- DSH alpha is a preview; no live Xiumi requests, draft mutations, or desktop UI claims.
+
 ## 1.8.0
 
 - Added standalone, browser-local HTML layout check and before/after comparison.

@@ -15,6 +15,7 @@ const check = (label, condition, detail = '') => {
 	console.log((ok ? '  ok   ' : '  FAIL ') + label + (ok || !detail ? '' : ' — ' + detail));
 };
 
+const packageVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const dirs = readdirSync(skillsRoot, { withFileTypes: true })
 	.filter((entry) => entry.isDirectory())
 	.map((entry) => entry.name);
@@ -32,7 +33,7 @@ for (const name of dirs) {
 	check(`${name}：正文非空`, parsed.content.trim().length > 0);
 	check(`${name}：模型可见`, parsed.invocation.modelInvocable === true);
 	check(`${name}：用户可调用`, parsed.invocation.userInvocable === true);
-	check(`${name}：声明了版本`, Boolean(parsed.metadata?.version), JSON.stringify(parsed.metadata ?? {}));
+	check(`${name}：技能版本与包版本一致`, parsed.metadata?.version === packageVersion, JSON.stringify(parsed.metadata ?? {}));
 }
 
 console.log('自检结果');

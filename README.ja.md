@@ -38,6 +38,14 @@ GitHub から HTML をダウンロードするか、DSH が示すスキルのリ
 
 ## インストール
 
+公開 npm パッケージを推奨します（必要に応じて `@latest` をバージョン番号に変更できます）。
+
+```bash
+dsh plugin --profile web add dsh-xiumi-skill@latest
+```
+
+GitHub からもインストールできます。
+
 ```bash
 dsh plugin --profile web add github:huageshanqueyi/dsh-xiumi-skill
 ```
@@ -70,7 +78,7 @@ DSH 0.3 の Web 版・デスクトップ版では、**標準（Standard）** セ
 
 ## 動作要件
 
-- DSH `0.2.2-rc.5` 以降。`0.2.2-rc.5` と `0.3.0-rc.4`（リリース候補版）で動作確認済みです。
+- DSH：従来の 0.2.2 / 0.3 系列の互換性宣言を維持しています。1.8.1 は Linux Node 24 で公式 npm の `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）、`alpha`（`0.4.0-alpha.1`）を使用し、実ホストのスキル登録、ヘルスチェック、アンロード・再読み込み、隔離プロファイルでのインストール・削除を検証しました。通常は latest を推奨します。alpha はプレビュー版であり、将来の alpha やデスクトップ UI の動作を保証するものではありません。
 - 組版・チェック用スクリプトには Python 3.10 以上、画像用スクリプトには Pillow 9 以上が必要です。
 - 既存の秀米原稿を編集する場合は、秀米アカウントの Cookie と uid を `~/.dsh/xiumi.json` に設定する必要があります。
 
@@ -88,8 +96,11 @@ npm run test:skill
 実際の DSH ホストとの互換性を確認するには、公式の DSH npm パッケージを一時テスト用ディレクトリにインストールし、スモークテストを実行します。API キーや秀米アカウントは不要です。
 
 ```bash
-npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.3.0-rc.4
+npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-alpha.1
 npm run test:dsh -- /path/to/dsh-test
+# PATH 上の pnpm 12 が必要です。実際のパッケージを検証します。
+npm pack
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.1.tgz
 ```
 
 ## コミュニティのプラグインマーケットへの登録

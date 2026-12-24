@@ -38,6 +38,14 @@ Download the HTML files from GitHub, or open them from `assets/offline/` under t
 
 ## Install
 
+Recommended: install the published npm package (replace `@latest` with a specific version if needed).
+
+```bash
+dsh plugin --profile web add dsh-xiumi-skill@latest
+```
+
+Or install from GitHub:
+
 ```bash
 dsh plugin --profile web add github:huageshanqueyi/dsh-xiumi-skill
 ```
@@ -66,7 +74,7 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH `0.2.2-rc.5` or newer; verified on both `0.2.2-rc.5` and the `0.3.0-rc.4` release candidate
+- DSH: the previous 0.2.2 / 0.3 compatibility declaration is retained. Version 1.8.1 was tested on Linux Node 24 against official npm `latest` (`0.3.0-rc.4`), `next` (`0.3.0-rc.5`) and `alpha` (`0.4.0-alpha.1`): native skill registration, health, unload/reload and isolated profile installation/removal. Use latest for everyday work; alpha is a preview, and future alphas or desktop UI validation are not claimed.
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
 
@@ -84,8 +92,11 @@ npm run test:skill
 To check against the actual DSH host, install the official package into a separate throwaway directory and point the smoke test at it. No API key or Xiumi account is needed.
 
 ```bash
-npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.3.0-rc.4
+npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-alpha.1
 npm run test:dsh -- /path/to/dsh-test
+# Requires pnpm 12 on PATH; test the actual packed tarball
+npm pack
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.1.tgz
 ```
 
 ## Publishing to the community catalog
