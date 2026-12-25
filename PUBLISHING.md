@@ -11,22 +11,14 @@ curl -s https://registry.npmjs.org/dsh-xiumi-skill/latest
 
 本包已正式发布到 npm。升级时核对维护者与最新版本，切勿重复发布同一版本。
 
-## 第 1 步：建仓库
+## 第 1 步：核对现有仓库与统一介绍
 
-仓库名建议 `dsh-xiumi-skill`，与包名一致（目录收录按 `owner__repo.yml` 命名，名字对不上不会报错但读者会困惑）。
+- 仓库：[huageshanqueyi/dsh-xiumi-skill](https://github.com/huageshanqueyi/dsh-xiumi-skill)，公开、含 `dsh-plugin` topic。
+- npm：[dsh-xiumi-skill](https://www.npmjs.com/package/dsh-xiumi-skill)。
+- DSH Market：[秀米插件](https://dshmarket.com/p/huageshanqueyi/dsh-xiumi-skill/)。
+- 中文 README 为主，英文和日文 README 与之保持一致。
 
-```bash
-cd dsh-xiumi-skill
-git remote add origin https://github.com/<你的账号>/dsh-xiumi-skill.git
-git branch -M main
-git push -u origin main
-```
-
-推完做三件事，缺一不可：
-
-1. **公开仓库**（私有仓库 CI 抓不到 `package.json`）。
-2. 加 topic **`dsh-plugin`**（投稿要求，CI 会看）。
-3. **等满 24 小时**再投 PR。仓库年龄是自动检查项，提交前几分钟刚建好的会被拒。
+统一定位：秀米 / 微信公众号文章创作、排版与改稿助手（DSH 插件）。宣传不承诺自动发布、无损还原、实时 UI 自动化或未经测试的宿主版本；新版兼容性只报告实际证据。GitHub About 采用短句，npm `description` 采用功能摘要，市场采用双语摘要。
 
 ## 1.8 发布流程
 
@@ -41,36 +33,35 @@ git push -u origin main
 
 ```bash
 npm login                       # 需要 npm 账号
-npm publish --dry-run           # 先看清单，35 个文件
+npm publish --dry-run           # 先核对实际文件清单
 npm publish --access public
 ```
 
-发完**不要立刻投稿**，先验产物（npm 新包经常先挂一个 `0.0.0-stage` 占位）：
+发布后先核验 registry 和 tarball 再更新市场：
 
 ```bash
 curl -s https://registry.npmjs.org/dsh-xiumi-skill | \
   node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const j=JSON.parse(s);console.log('latest =',j['dist-tags'].latest);console.log('tarball =',j.versions[j['dist-tags'].latest].dist.tarball)})"
 ```
 
-`latest` 必须等于本次发布的 `package.json` 版本，且 tarball 能下载。若镜像仍报 `0.0.0-stage`，让它重新抓：
-
-```bash
-curl -X PUT https://registry.npmmirror.com/dsh-xiumi-skill/sync
-```
+`latest` 必须等于本次发布的 `package.json` 版本，且 tarball 能下载。市场更新后还要核对 `dsh-plugin-catalog` 下载目录，网页与客户端索引可能不同步。npm 已发布版本不可覆盖；仅更新文案时，可先更新仓库文档，将 npm 文案随下一次版本发布同步。
 
 ## 第 3 步：投 PR
 
 **只改一个文件**，不要手工编辑 README（两个 README 由脚本从 `data/plugins/*.yml` 生成）：
 
-`data/plugins/<owner>__dsh-xiumi-skill.yml`
+`data/plugins/huageshanqueyi__dsh-xiumi-skill.yml`
+
+当前 v1.8.1 的已合并条目（兼容性数字应随实测版本更新）：
 
 ```yaml
-url: https://github.com/<owner>/dsh-xiumi-skill
-name: <owner>/dsh-xiumi-skill
+url: https://github.com/huageshanqueyi/dsh-xiumi-skill
+name: huageshanqueyi/dsh-xiumi-skill
 category: skill
+icon: https://raw.githubusercontent.com/huageshanqueyi/dsh-xiumi-skill/main/assets/icon.png
 description:
-  en: Registers one WeChat article skill for Xiumi, covering the brief, department layout spec, cover and inline images, a single-file HTML that pastes into WeChat, and a pre-publish check.
-  zh: 注册一个秀米公众号推文技能，覆盖简报、部门排版规范、封面与配图、可直接粘进微信的单文件 HTML 与发布前质检。
+  en: 'Xiumi / WeChat Official Account article workflow. Version 1.8.1 verified with real DSH 0.3.0-rc.4, rc.5 and 0.4.0-alpha.1 (preview), including isolated profile install and health checks. Registers xiumi-wechat-article; draft, format with department or alternative themes, prepare cover images, export paste-ready HTML, and check layout or compare revisions offline. Safeguarded edits preserve draft layout; concurrent-edit checks and local save recovery. Python 3.10+ for layout and checks.'
+  zh: '秀米微信公众号推文排版与改稿技能。v1.8.1 已实测 DSH 0.3.0-rc.4、rc.5 及 0.4.0-alpha.1（预览版），含隔离 profile 安装与自检。注册 xiumi-wechat-article，支持标题摘要、部门规范及三套主题、封面配图、可粘贴 HTML、离线排版质检与改稿对比；按块修改已有稿件并保留排版，带并发检查和保存失败本地恢复。排版和质检脚本需 Python 3.10+。'
 ```
 
 字段规则（来自 `contributing.md`）：
@@ -78,29 +69,29 @@ description:
 - 文件名必须等于 `url` 推出的 slug：`<owner>__<repo>.yml`（owner 与 repo 之间是**两个**下划线）。
 - `category` 必须是 `agi ui usage theme model identity session memory tools wsl browser vision voice docs skill workflow git notify dev security remote market fun` 之一。本包是纯技能包，取 `skill`。
 - `description.en` **必填**、单行、以句号结尾。`zh` 可选。
-- **描述里有 `: `（冒号加空格）必须加引号**，否则 YAML 解析成嵌套键。上面没有，不用引号。
+- **描述里有 `: `（冒号加空格）必须加引号**，否则 YAML 解析成嵌套键。推荐统一使用引号。
 - 描述必须属实，评审会对着代码核。上面这两句只讲实现过的功能，没有形容词。
 
-可选字段两个，本仓库都**不需要**：
+可选字段：
 
-- `icon:` 要 GitHub 图床上的**位图**（png/jpg/webp），不收矢量图。我们只有 `icon.svg`，市场卡片会回退到作者头像。
+- `icon:` 要 GitHub 图床上的**位图**（png/jpg/webp），不收矢量图。当前市场条目已使用 `assets/icon.png`。
 - `tarball:` 给无法从源码安装的插件用。本包 `dependencies` 为空，源码安装没问题。
 
-PR 标题写 `Add <owner>/dsh-xiumi-skill` 即可；一个 PR 最多 3 条。
+已经收录时使用更新标题，不重复新建条目；只提交自己的 YAML 文件。
 
 ## CI 会检查什么
 
 | 检查 | 本仓库状态 |
 |---|---|
 | 声明 `dsh.bundle` | ✅ `package.json` → `dsh.bundle.patch` |
-| 仓库年龄 ≥ 1 天 | ⏳ 建仓后等一天 |
-| 文件名 = slug | 待填 owner |
-| `url` 是 `https://github.com/owner/repo` | 待填 owner |
+| 仓库年龄 ≥ 1 天 | ✅ 已收录 |
+| 文件名 = slug | ✅ 已核对 |
+| `url` 是 `https://github.com/owner/repo` | ✅ 已核对 |
 | `category` 合法 | ✅ `skill` |
 | `description.en` 单行非空 | ✅ |
 | awesome-lint 与站点构建 | 条目双语一致即可 |
 
-`dsh.client` 不声明是对的——本插件没有浏览器 UI；**只声明 `dsh.client` 不声明 `dsh.bundle` 才是最常见的被拒原因**，我们没有这个问题。
+`dsh.client` 不声明是对的——本插件没有 DSH 客户端 UI；**只声明 `dsh.client` 不声明 `dsh.bundle` 才是最常见的被拒原因**，我们没有这个问题。
 
 ## 被打回的常见原因（对照自查）
 
@@ -109,12 +100,9 @@ PR 标题写 `Add <owner>/dsh-xiumi-skill` 即可；一个 PR 最多 3 条。
 3. **动了别人的条目**：PR 里只能有你自己那一行。
 4. **`held: author` 标签**：维护者要改东西时会打上，PR 会在合并队列里暂停——不是被拒。改完推同一分支，留**一条**评论说明改了什么，别反复推。
 
-## 需要我做什么
+## 发布完毕后的核对
 
-上面第 1–3 步都要 GitHub / npm 账号。当前环境里：
-
-- `gh` CLI 未安装，`~/.npmrc` 只有镜像地址没有 token，`npm whoami` 报 `ENEEDAUTH`
-- `git` 可用（2.56.0），但全局 `user.name` / `user.email` 未设置
-- 本机没有任何 GitHub remote 引用可推断账号
-
-把 GitHub 账号名和 npm 账号给我，我可以：改好 `package.json` 的 `repository`/`homepage`、生成填好 owner 的条目 YAML、把推送和发布的命令按你的账号写好；如果允许我在浏览器里操作，也可以直接用浏览器登录 GitHub 建仓库、提 PR。
+- GitHub README、About 和 Release 的产品定位、功能与真实兼容性一致。
+- npm 最新包的版本、维护者、元数据和实际 tarball 与正式发布对应。
+- DSH Market 双语页面与客户端目录均更新；如果仅网页更新，记录目录仍在等待同步。
+- 不在文档或 PR 中展示本地凭据、私人稿件、账户密钥或 MFA 信息。
