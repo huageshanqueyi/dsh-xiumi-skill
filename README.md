@@ -2,9 +2,17 @@
 
 # dsh-xiumi-skill
 
-> **把一篇文章变成能发的公众号图文。** 秀米 / 微信公众号推文流水线，作为 DSH 插件分发。
+[npm 正式包](https://www.npmjs.com/package/dsh-xiumi-skill) · [DSH Market](https://dshmarket.com/p/huageshanqueyi/dsh-xiumi-skill/) · [GitHub Releases](https://github.com/huageshanqueyi/dsh-xiumi-skill/releases)
 
-装上之后，模型侧多出一个技能 `xiumi-wechat-article`，覆盖从简报、标题摘要、正文、部门排版规范、封面配图，到生成可直接粘进微信或秀米的单文件 HTML、发布前质检的整条链路。改秀米里已有的稿件时走秀米接口按块改文字，排版不动；只有新增小节和新增配图才需要开浏览器。
+> **秀米 / 微信公众号文章创作、排版与改稿助手（DSH 插件）。**
+
+面向校园新媒体、公众号运营者和需要统一排版规范的团队。内置 `xiumi-wechat-article` 技能，支持从标题摘要、正文创作、部门排版、封面配图，到可粘贴 HTML、发布前检查与改稿对比的完整流程。
+
+- **新稿制作**：按部门规范或三套备选主题生成微信兼容 HTML；预览版与粘贴版分开，图片可按需处理。
+- **已有稿件修改**：通过秀米接口按块编辑文字，保留原有排版；提供备份、并发修改校验和保存失败恢复。
+- **离线质检与对比**：本地浏览器即可进行部分排版检查和前后版本对照，无需登录秀米或上传稿件。
+
+这是独立开源插件，不是秀米或微信官方产品。它不提供自动发布保障：涉及新增结构、换图、分栏及封面时需借助浏览器操作，正式发布由用户确认。
 
 本包不带运行时代码之外的依赖，`dependencies` 为空，`dsh plugin add` 从裸仓库装也能跑起来。
 
@@ -41,6 +49,8 @@
 推荐使用 npm 正式包（也可以将 `@latest` 改为明确版本）：
 
 ```bash
+dsh plugin --profile desktop add dsh-xiumi-skill@latest
+# Web profile
 dsh plugin --profile web add dsh-xiumi-skill@latest
 ```
 
@@ -74,7 +84,8 @@ dsh plugin --profile web add /path/to/dsh-xiumi-skill
 
 ## 需求
 
-- DSH：保留原有 0.2.2 / 0.3 系列的兼容声明；1.8.1 在 Linux Node 24 上实测官方 npm `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）和 `alpha`（`0.4.0-alpha.1`）的真实宿主注册、健康检查、卸载重载及独立 profile 安装/卸载。推荐日常使用 latest；alpha 属于预览版，未承诺后续 alpha 或桌面 UI 实测。
+- DSH：保留原有 0.2.2 / 0.3 系列的兼容声明；1.8.1 在 Linux Node 24 上实测官方 npm `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）和 `alpha`（`0.4.0-alpha.1`）的真实宿主注册、健康检查、卸载重载及独立 profile 安装/卸载。推荐日常使用 latest；alpha 属于预览版，未承诺后续 alpha 或桌面 UI 实测。 本次兼容性验证不包含秀米账户网络操作、实际稿件修改或桌面 UI 验收。
+- Node.js：`^22.19.0 || >=24.0.0`（与插件包声明一致）
 - Python 3.10+（技能里的排版与质检脚本）；配图脚本另需 Pillow 9+
 - 改已有推文需要秀米账号的 cookie 与 uid，存在 `~/.dsh/xiumi.json`
 
