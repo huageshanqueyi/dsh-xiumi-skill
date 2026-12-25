@@ -2,9 +2,17 @@
 
 # dsh-xiumi-skill
 
-> **Turn a draft into a publishable WeChat article.** A Xiumi / WeChat official-account pipeline, shipped as a DSH plugin.
+[npm package](https://www.npmjs.com/package/dsh-xiumi-skill) · [DSH Market](https://dshmarket.com/p/huageshanqueyi/dsh-xiumi-skill/) · [GitHub Releases](https://github.com/huageshanqueyi/dsh-xiumi-skill/releases)
 
-It registers one skill, `xiumi-wechat-article`, covering the whole chain: brief, headline and summary, body, the department layout spec, cover and inline images, a single-file HTML that pastes straight into WeChat or Xiumi, and a pre-publish check. Editing an existing Xiumi draft rewrites its text through the Xiumi API block by block, leaving the layout alone; only new sections and new images need a browser.
+> **A DSH plugin for Xiumi and WeChat Official Account writing, formatting and draft editing.**
+
+Built for campus media teams, Official Account operators and teams with shared typography rules. The included `xiumi-wechat-article` skill covers headlines and summaries, article creation, department-style formatting, cover and inline images, paste-ready HTML, pre-publish checks and revision comparisons.
+
+- **Create new drafts:** generate WeChat-compatible HTML using the department spec or three alternative themes, with separate preview and paste versions.
+- **Edit existing drafts:** update text block by block through the Xiumi API while preserving layout, with backup, concurrent-edit checks and local recovery on save failure.
+- **Offline review and comparison:** check selected layout rules and compare revisions locally in a browser without signing in to Xiumi or uploading drafts.
+
+This independent open-source plugin is not an official Xiumi or WeChat product. It does not guarantee automatic publication: structural changes, image replacements, columns and covers require browser-assisted work; users confirm publication.
 
 The package declares no dependencies, so `dsh plugin add` works from a bare checkout with nothing fetched yet.
 
@@ -41,6 +49,8 @@ Download the HTML files from GitHub, or open them from `assets/offline/` under t
 Recommended: install the published npm package (replace `@latest` with a specific version if needed).
 
 ```bash
+dsh plugin --profile desktop add dsh-xiumi-skill@latest
+# Web profile
 dsh plugin --profile web add dsh-xiumi-skill@latest
 ```
 
@@ -74,7 +84,8 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH: the previous 0.2.2 / 0.3 compatibility declaration is retained. Version 1.8.1 was tested on Linux Node 24 against official npm `latest` (`0.3.0-rc.4`), `next` (`0.3.0-rc.5`) and `alpha` (`0.4.0-alpha.1`): native skill registration, health, unload/reload and isolated profile installation/removal. Use latest for everyday work; alpha is a preview, and future alphas or desktop UI validation are not claimed.
+- DSH: the previous 0.2.2 / 0.3 compatibility declaration is retained. Version 1.8.1 was tested on Linux Node 24 against official npm `latest` (`0.3.0-rc.4`), `next` (`0.3.0-rc.5`) and `alpha` (`0.4.0-alpha.1`): native skill registration, health, unload/reload and isolated profile installation/removal. Use latest for everyday work; alpha is a preview, and future alphas or desktop UI validation are not claimed. The compatibility tests did not include live Xiumi account operations, draft mutations or desktop UI acceptance.
+- Node.js: `^22.19.0 || >=24.0.0` (as declared by the package)
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
 
