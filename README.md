@@ -84,7 +84,7 @@ dsh plugin --profile web add /path/to/dsh-xiumi-skill
 
 ## 需求
 
-- DSH：保留原有 0.2.2 / 0.3 系列的兼容声明；1.8.1 在 Linux Node 24 上实测官方 npm `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）和 `alpha`（`0.4.0-alpha.1`）的真实宿主注册、健康检查、卸载重载及独立 profile 安装/卸载。推荐日常使用 latest；alpha 属于预览版，未承诺后续 alpha 或桌面 UI 实测。 本次兼容性验证不包含秀米账户网络操作、实际稿件修改或桌面 UI 验收。
+- DSH：保留原有 0.2.2 / 0.3 系列的兼容声明；1.8.2 在 Linux Node 24 上实测官方 npm `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）和 `alpha`（`0.4.0-alpha.1`）的真实宿主注册、健康检查、卸载重载及独立 profile 安装/卸载。推荐日常使用 latest；alpha 属于预览版，未承诺后续 alpha 或桌面 UI 实测。 本次兼容性验证不包含秀米账户网络操作、实际稿件修改或桌面 UI 验收。
 - Node.js：`^22.19.0 || >=24.0.0`（与插件包声明一致）
 - Python 3.10+（技能里的排版与质检脚本）；配图脚本另需 Pillow 9+
 - 改已有推文需要秀米账号的 cookie 与 uid，存在 `~/.dsh/xiumi.json`
@@ -107,7 +107,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-alpha.1
 npm run test:dsh -- /path/to/dsh-test
 # 需要 PATH 中的 pnpm 12；使用实际打包文件验证隔离 profile
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.1.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.2.tgz
 ```
 
 ## 发布到社区市场

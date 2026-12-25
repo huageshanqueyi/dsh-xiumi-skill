@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2
+
+- Standardize Chinese, English and Japanese README introductions, platform links and installation guidance.
+- Align package and DSH plugin-manager descriptions with the Market listing; document offline review, guarded editing and publication boundaries.
+- No change to the article workflow, layout scripts, authentication, runtime registration or declared DSH compatibility.
+
 ## 1.8.1
 
 - Explicit DSH compatibility for the 0.3 release candidates and 0.4.0-alpha.1 without changing the Xiumi article workflow.

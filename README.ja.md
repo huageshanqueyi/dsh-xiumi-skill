@@ -88,7 +88,7 @@ DSH 0.3 の Web 版・デスクトップ版では、**標準（Standard）** セ
 
 ## 動作要件
 
-- DSH：従来の 0.2.2 / 0.3 系列の互換性宣言を維持しています。1.8.1 は Linux Node 24 で公式 npm の `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）、`alpha`（`0.4.0-alpha.1`）を使用し、実ホストのスキル登録、ヘルスチェック、アンロード・再読み込み、隔離プロファイルでのインストール・削除を検証しました。通常は latest を推奨します。alpha はプレビュー版であり、将来の alpha やデスクトップ UI の動作を保証するものではありません。 今回の互換性テストには、秀米アカウントでのオンライン操作、実際の原稿変更、デスクトップ UI の受入テストは含まれていません。
+- DSH：従来の 0.2.2 / 0.3 系列の互換性宣言を維持しています。1.8.2 は Linux Node 24 で公式 npm の `latest`（`0.3.0-rc.4`）、`next`（`0.3.0-rc.5`）、`alpha`（`0.4.0-alpha.1`）を使用し、実ホストのスキル登録、ヘルスチェック、アンロード・再読み込み、隔離プロファイルでのインストール・削除を検証しました。通常は latest を推奨します。alpha はプレビュー版であり、将来の alpha やデスクトップ UI の動作を保証するものではありません。 今回の互換性テストには、秀米アカウントでのオンライン操作、実際の原稿変更、デスクトップ UI の受入テストは含まれていません。
 - Node.js：`^22.19.0 || >=24.0.0`（パッケージの宣言に準拠）
 - 組版・チェック用スクリプトには Python 3.10 以上、画像用スクリプトには Pillow 9 以上が必要です。
 - 既存の秀米原稿を編集する場合は、秀米アカウントの Cookie と uid を `~/.dsh/xiumi.json` に設定する必要があります。
@@ -111,7 +111,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-alpha.1
 npm run test:dsh -- /path/to/dsh-test
 # PATH 上の pnpm 12 が必要です。実際のパッケージを検証します。
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.1.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.2.tgz
 ```
 
 ## コミュニティのプラグインマーケットへの登録
