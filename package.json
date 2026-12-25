@@ -1,6 +1,6 @@
 {
   "name": "dsh-xiumi-skill",
-  "version": "1.8.1",
+  "version": "1.8.2",
   "description": "秀米 / 微信公众号文章创作、排版与改稿助手：标题摘要、部门排版、封面配图、可粘贴 HTML、离线质检与原稿对比；按块修改已有稿件并保留排版，提供并发校验和保存失败恢复。",
   "type": "module",
   "main": "lib/index.js",

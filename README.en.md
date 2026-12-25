@@ -84,7 +84,7 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH: the previous 0.2.2 / 0.3 compatibility declaration is retained. Version 1.8.1 was tested on Linux Node 24 against official npm `latest` (`0.3.0-rc.4`), `next` (`0.3.0-rc.5`) and `alpha` (`0.4.0-alpha.1`): native skill registration, health, unload/reload and isolated profile installation/removal. Use latest for everyday work; alpha is a preview, and future alphas or desktop UI validation are not claimed. The compatibility tests did not include live Xiumi account operations, draft mutations or desktop UI acceptance.
+- DSH: the previous 0.2.2 / 0.3 compatibility declaration is retained. Version 1.8.2 is tested on Linux Node 24 against official npm `latest` (`0.3.0-rc.4`), `next` (`0.3.0-rc.5`) and `alpha` (`0.4.0-alpha.1`): native skill registration, health, unload/reload and isolated profile installation/removal. Use latest for everyday work; alpha is a preview, and future alphas or desktop UI validation are not claimed. The compatibility tests did not include live Xiumi account operations, draft mutations or desktop UI acceptance.
 - Node.js: `^22.19.0 || >=24.0.0` (as declared by the package)
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
@@ -107,7 +107,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-alpha.1
 npm run test:dsh -- /path/to/dsh-test
 # Requires pnpm 12 on PATH; test the actual packed tarball
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.1.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.2.tgz
 ```
 
 ## Publishing to the community catalog
