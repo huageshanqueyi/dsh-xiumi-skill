@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.4
+
+- Allow installation on the bounded DSH 0.4 family from alpha.1 up to but excluding 0.5.0 prereleases, retaining earlier declarations. Future version admission is not future host certification.
+- Preserve all six pinned real-host/packed-profile CI cases and exercise the native engine evaluator against admitted/rejected prospective versions.
+- Report missing host skill APIs and stop activation when no known cleanup lifecycle exists; preserve optional health-tool behavior. No Xiumi workflow, authentication or draft mutation changes.
+
 ## 1.8.3
 
 - Add exact DSH compatibility for 0.4.0-alpha.2, 0.4.0-alpha.3 and 0.4.0-rc.1, retaining the previous declarations.
