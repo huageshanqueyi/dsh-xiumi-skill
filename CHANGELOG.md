@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.3
+
+- Add exact DSH compatibility for 0.4.0-alpha.2, 0.4.0-alpha.3 and 0.4.0-rc.1, retaining the previous declarations.
+- Verify the real host and isolated packed-plugin install, health and uninstall on rc.4, rc.5, alpha.1–alpha.3 and 0.4.0-rc.1; add these versions to CI. This does not change the article workflow or authenticate against Xiumi.
+
 ## 1.8.2
 
 - Standardize Chinese, English and Japanese README introductions, platform links and installation guidance.

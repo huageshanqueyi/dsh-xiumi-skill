@@ -35,15 +35,20 @@ function run(script, args) {
   assert.equal(result.status, 0, [result.stdout, result.stderr].join('\n'));
   return result.stdout;
 }
+const expectedVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+const installed = join(dshHome, 'profiles', profile, 'node_modules', 'dsh-xiumi-skill');
 const manifest = () => JSON.parse(readFileSync(join(dshHome, 'profiles', profile, 'package.json'), 'utf8'));
 try {
   run(cli, ['plugin', '--profile', profile, 'add', archive]);
   assert.ok(manifest().dependencies?.['dsh-xiumi-skill']);
+  assert.equal(JSON.parse(readFileSync(join(installed, 'package.json'), 'utf8')).version, expectedVersion);
+  assert.ok(readFileSync(join(installed, 'skills', 'xiumi-wechat-article', 'SKILL.md'), 'utf8').includes('version: ' + expectedVersion));
   assert.ok(manifest().dsh?.profile?.bundles?.includes('dsh-xiumi-skill'));
   assert.match(run(cli, ['--profile', profile, '--dump-config']), /name: dsh-xiumi-skill/);
   assert.match(run(boot, [prefix, profile, 'present']), /XIUMI_PROFILE_OK=present/);
   run(cli, ['plugin', '--profile', profile, 'remove', 'dsh-xiumi-skill']);
   assert.equal(manifest().dependencies?.['dsh-xiumi-skill'], undefined);
+  assert.equal(existsSync(installed), false);
   assert.equal(manifest().dsh?.profile?.bundles?.includes('dsh-xiumi-skill'), false);
   assert.doesNotMatch(run(cli, ['--profile', profile, '--dump-config']), /name: dsh-xiumi-skill/);
   assert.match(run(boot, [prefix, profile, 'absent']), /XIUMI_PROFILE_OK=absent/);
