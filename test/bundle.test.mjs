@@ -240,6 +240,42 @@ console.log('重复注册与非法配置');
 	check('非法技能名被拒', threw);
 }
 
+console.log('未来宿主 API 变化时安全降级');
+{
+	const make = () => createSkillBundle({ plugin: 'test-plugin', healthTool: 'test_health',
+		names: ['xiumi-wechat-article'], directory: () => join(root, 'skills') });
+	const missing = wire(fakeCtx());
+	missing.skills = {};
+	make().apply(missing);
+	const missingHealth = await missing.toolRegistry.get('test_health').execute();
+	check('缺 skills.register 时不注册技能', missing.registry.size === 0);
+	check('缺 register 的 health 判定失败', missingHealth.ok === false && missingHealth.skills[0].code === 'registration_failed');
+	check('缺 register 提供明确回退提示', missingHealth.skills[0].detail.includes('skills.register') && missingHealth.skills[0].detail.includes('回退'));
+	missing.dispose();
+
+	const noLifecycle = wire(fakeCtx());
+	noLifecycle.effect = undefined;
+	noLifecycle.on = undefined;
+	make().apply(noLifecycle);
+	check('缺卸载生命周期时不留下技能或工具', noLifecycle.registry.size === 0 && noLifecycle.toolRegistry.size === 0);
+	check('缺卸载生命周期有明确提示', noLifecycle.warnings.some(w => w.includes('effect/on') && w.includes('回退')));
+
+	const noGet = wire(fakeCtx());
+	noGet.skills.get = undefined;
+	make().apply(noGet);
+	const noGetHealth = await noGet.toolRegistry.get('test_health').execute();
+	check('缺 skills.get 不宣称健康', noGetHealth.ok === false && noGetHealth.skills[0].code === 'registry_unavailable');
+	check('缺 get 仍保留可注册的技能', noGet.registry.has('xiumi-wechat-article'));
+	noGet.dispose();
+
+	const lateFailure = wire(fakeCtx());
+	make().apply(lateFailure);
+	Object.defineProperty(lateFailure, 'skills', { get() { throw new Error('future missing service'); } });
+	const lateHealth = await lateFailure.toolRegistry.get('test_health').execute();
+	check('服务后续不可访问时 health 安全失败', lateHealth.ok === false && lateHealth.skills[0].code === 'registry_unavailable');
+	lateFailure.dispose();
+}
+
 if (failures > 0) {
 	console.error(`\n${failures} 项失败`);
 	process.exit(1);

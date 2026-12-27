@@ -52,7 +52,7 @@ curl -s https://registry.npmjs.org/dsh-xiumi-skill | \
 
 `data/plugins/huageshanqueyi__dsh-xiumi-skill.yml`
 
-v1.8.3 的统一条目示例（发布、实测并核验通过后同步；以市场实际合并结果为准）：
+v1.8.4 的统一条目示例（发布、实测并核验通过后同步；以市场实际合并结果为准）：
 
 ```yaml
 url: https://github.com/huageshanqueyi/dsh-xiumi-skill
@@ -60,8 +60,8 @@ name: huageshanqueyi/dsh-xiumi-skill
 category: skill
 icon: https://raw.githubusercontent.com/huageshanqueyi/dsh-xiumi-skill/main/assets/icon.png
 description:
-  en: 'Xiumi / WeChat Official Account writing, formatting and guarded draft editing. Export paste-ready HTML, prepare images, check layouts and compare revisions offline. Edit text block by block while preserving layout, with concurrent-edit checks and local recovery. v1.8.3: verified DSH 0.3.0-rc.4/rc.5 and 0.4.0-alpha.1/alpha.2/alpha.3/rc.1 (prerelease); Python 3.10+ for layout and checks.'
-  zh: '秀米 / 微信公众号文章创作、排版与改稿助手：部门排版、封面配图、可粘贴 HTML、离线质检与原稿对比；按块改文字并保留排版，带并发校验和保存失败恢复。v1.8.3 实测 DSH 0.3.0-rc.4、rc.5 和 0.4.0-alpha.1/alpha.2/alpha.3/rc.1（预发布版）；排版和质检需 Python 3.10+。'
+  en: 'Xiumi / WeChat Official Account writing, formatting and guarded draft editing. Export paste-ready HTML, prepare images, check layouts and compare revisions offline. Edit text block by block while preserving layout, with concurrent-edit checks and local recovery. v1.8.4: verified DSH 0.3.0-rc.4/rc.5 and 0.4.0-alpha.1/alpha.2/alpha.3/rc.1; forward installation allowed from 0.4.0-alpha.1 to below 0.5.0-0, not future runtime certification; Python 3.10+ for layout and checks.'
+  zh: '秀米 / 微信公众号文章创作、排版与改稿助手：部门排版、封面配图、可粘贴 HTML、离线质检与原稿对比；按块改文字并保留排版，带并发校验和保存失败恢复。v1.8.4 实测 DSH 0.3.0-rc.4、rc.5 和 0.4.0-alpha.1/alpha.2/alpha.3/rc.1；允许 0.4.0-alpha.1 起至 0.5.0-0 以下的向前安装，不承诺未实测版运行；排版和质检需 Python 3.10+。'
 ```
 
 字段规则（来自 `contributing.md`）：

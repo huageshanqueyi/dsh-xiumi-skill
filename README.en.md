@@ -84,7 +84,7 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH: retains the previous 0.2.2 / 0.3 compatibility declaration and adds exact 0.4.0-alpha.2, 0.4.0-alpha.3 and 0.4.0-rc.1 entries (no automatic promise for future prereleases). Version 1.8.3 was tested on Linux Node 24 against pinned official npm versions 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, 0.4.0-alpha.3 and 0.4.0-rc.1: native skill registration, resource loading, health, unload/reload and genuine tarball installation/removal in isolated profiles. Use latest (0.3.0-rc.5 at acceptance) for everyday work; 0.4.x remains prerelease. No Xiumi sign-in, live draft mutation, model requests or desktop UI validation was performed.
+- DSH: retains the previous 0.2.2 / 0.3 declaration. Version 1.8.4 uses a bounded forward-installation range, `>=0.4.0-alpha.1 <0.5.0-0`, admitting later 0.4 prereleases and stable releases but excluding 0.5.0 (including prereleases) and above. Admission of an untested version does not guarantee runtime compatibility. The real Linux Node 24 host matrix remains 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, 0.4.0-alpha.3 and 0.4.0-rc.1: skill registration, resources, read-only health, unload/reload and tarball installation/removal in isolated profiles. Future version strings are evaluated with the real DSH engine checker, not future host installations. Run `xiumi_skill_health` after updating; incompatible host APIs report an error or stop activation safely, and a verified host version remains the fallback. Use latest for everyday work. No Xiumi sign-in, live draft mutation, model requests or desktop UI validation was performed.
 - Node.js: `^22.19.0 || >=24.0.0` (as declared by the package)
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
@@ -107,7 +107,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-rc.1
 npm run test:dsh -- /path/to/dsh-test
 # Requires pnpm 12 on PATH; test the actual packed tarball
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.3.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.4.tgz
 ```
 
 ## Publishing to the community catalog
