@@ -88,8 +88,8 @@ def _list_response_valid(r):
     code = r.get("code")
     try:
         number = int(code)
-    except (TypeError, ValueError):
-        return True
+    except (TypeError, ValueError, OverflowError):
+        return code is None or isinstance(code, str)
     return 0 <= number < 400
 
 

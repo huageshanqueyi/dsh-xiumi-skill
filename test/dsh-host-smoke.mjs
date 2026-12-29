@@ -29,7 +29,7 @@ const { evaluatePluginCompatibility } = await load('@deepseek-ai/dsh-app-boot');
 const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 for (const version of ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.4', '0.3.0-rc.5',
 	'0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1', '0.4.0-rc.2',
-	'0.4.0-rc.99', '0.4.0', '0.4.1', '0.4.1-rc.1', '0.4.99']) {
+	'0.4.0-rc.99', '0.4.0', '0.4.1-alpha.1', '0.4.1', '0.4.1-rc.1', '0.4.99']) {
 	assert.equal(evaluatePluginCompatibility(manifest, {}, version), undefined, 'expected admission: ' + version);
 }
 for (const version of ['0.2.2-rc.4', '0.3.0-alpha.3', '0.4.0-alpha.0', '0.5.0-0',
@@ -37,7 +37,7 @@ for (const version of ['0.2.2-rc.4', '0.3.0-alpha.3', '0.4.0-alpha.0', '0.5.0-0'
 	const issue = evaluatePluginCompatibility(manifest, {}, version);
 	assert.ok(issue?.requirements?.['engines.dsh'] && issue.exempted === false, 'expected rejection: ' + version);
 }
-console.log('Actual DSH engine evaluator: 14 admitted and 8 rejected version cases passed.');
+console.log('Actual DSH engine evaluator: 15 admitted and 8 rejected version cases passed.');
 
 const ctx = new Context();
 const skillName = 'xiumi-wechat-article';

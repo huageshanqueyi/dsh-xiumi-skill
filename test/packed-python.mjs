@@ -1,7 +1,7 @@
 /** Test the actual npm tarball with Python from an isolated installation. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,26 @@ function run(command, args, options = {}) {
 }
 
 try {
+  // npm's top-level "files" declaration can override root .gitignore. Check
+  // nested exclusions in a separate staging copy using clearly fake data.
+  const staged = join(temp, 'safety-staging');
+  mkdirSync(staged);
+  cpSync(join(root, 'skills'), join(staged, 'skills'), { recursive: true });
+  cpSync(join(root, 'package.json'), join(staged, 'package.json'));
+  const stagedScripts = join(staged, 'skills/xiumi-wechat-article/scripts');
+  const canaries = ['.xiumi.json', 'xiumi.json', '.xiumi-FAKE-TEST', 'unsaved-FAKE.json'];
+  for (const name of canaries) {
+    const path = join(stagedScripts, name);
+    assert.ok(!existsSync(path), 'unsafe local artifact already exists in staging');
+    writeFileSync(path, 'FAKE_TEST_VALUE');
+  }
+  const dry = spawnSync(process.execPath, [npm, 'pack', '--dry-run', '--json'], { cwd: staged, encoding: 'utf8', timeout: 60_000 });
+  if (dry.error) throw dry.error;
+  assert.equal(dry.status, 0, dry.stderr);
+  const files = JSON.parse(dry.stdout)[0].files.map(file => file.path);
+  assert.ok(files.some(path => path.endsWith('/xiumi_cli.py')));
+  for (const name of canaries) assert.ok(!files.some(path => path.endsWith('/' + name)), 'unsafe artifact in tarball: ' + name);
+  console.log('Pack exclusion checks: 4 synthetic credential/recovery files excluded.');
   run(process.execPath, [npm, 'pack', '--pack-destination', temp], { cwd: root });
   run(process.execPath, [npm, 'install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', '--prefix', temp, archive], { cwd: temp });
   assert.ok(existsSync(join(installed, 'skills/xiumi-wechat-article/scripts/xiumi_io.py')));
