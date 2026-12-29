@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/xiumi-wechat-article/scripts"))
+sys.path.insert(0, str(Path(os.environ.get("XIUMI_SKILL_TEST_ROOT", Path(__file__).resolve().parents[1])) / "skills/xiumi-wechat-article/scripts"))
 import xiumi_io as api
 import xiumi_cli as cli
 
@@ -46,6 +46,102 @@ class TestAuth(unittest.TestCase):
             self.path.chmod(0o644)
             api.load_config()
             self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), 0o600)
+
+    def test_windows_new_file_is_sealed(self):
+        if os.name != "nt":
+            self.skipTest("Windows DPAPI only")
+        api.save_config(**self.cfg)
+        raw = self.path.read_text(encoding="utf-8")
+        self.assertNotIn("FAKE_TEST_SECRET", raw)
+        self.assertNotIn("dummy", raw)
+        self.assertEqual(json.loads(raw)["format"], api._DPAPI_FORMAT)
+        self.assertEqual(api.load_config(), self.cfg)
+        self.assertEqual(api.migrate_config(), (self.path, self.path, False))
+
+    def test_legacy_plaintext_migration_preserves_login(self):
+        self.path.write_text(json.dumps(self.cfg), encoding="utf-8")
+        self.assertEqual(api.load_config(), self.cfg)
+        with patch.object(api, "request", side_effect=AssertionError("no network")), contextlib.redirect_stdout(io.StringIO()) as out:
+            cli.cmd_auth_migrate([])
+        self.assertNotIn("FAKE_TEST_SECRET", out.getvalue())
+        self.assertEqual(api.load_config(), self.cfg)
+        if os.name == "nt":
+            self.assertNotIn("FAKE_TEST_SECRET", self.path.read_text(encoding="utf-8"))
+
+    def test_legacy_location_copy_keeps_source(self):
+        legacy = self.path.with_name("legacy.json")
+        legacy.write_text(json.dumps(self.cfg), encoding="utf-8")
+        with patch.object(api, "config_path", return_value=legacy):
+            self.assertEqual(api.migrate_config(), (legacy, self.path, True))
+            self.assertEqual(json.loads(legacy.read_text(encoding="utf-8")), self.cfg)
+            with self.assertRaises(SystemExit):
+                api.migrate_config()
+        self.assertEqual(api.load_config(), self.cfg)
+
+    def test_failed_atomic_write_preserves_file(self):
+        api.save_config(**self.cfg)
+        before = self.path.read_bytes()
+        with patch.object(api.os, "replace", side_effect=OSError("FAKE_TEST_SECRET")):
+            with self.assertRaises(SystemExit) as e:
+                api.save_config("new=value", "newuid")
+        self.assertNotIn("FAKE_TEST_SECRET", str(e.exception))
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(list(self.path.parent.glob(".xiumi-*")), [])
+
+    def test_windows_dpapi_failure_preserves_legacy_file(self):
+        if os.name != "nt":
+            self.skipTest("Windows DPAPI only")
+        self.path.write_text(json.dumps(self.cfg), encoding="utf-8")
+        before = self.path.read_bytes()
+        with patch.object(api, "_windows_dpapi", side_effect=OSError("FAKE_TEST_SECRET")):
+            with self.assertRaises(SystemExit) as e:
+                api.migrate_config()
+        self.assertNotIn("FAKE_TEST_SECRET", str(e.exception))
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_malformed_dpapi_not_treated_as_another_account(self):
+        self.path.write_text(json.dumps({"format": api._DPAPI_FORMAT, "blob": "FAKE_TEST_SECRET!"}), encoding="utf-8")
+        before = self.path.read_bytes()
+        with self.assertRaises(SystemExit) as e:
+            api.load_config()
+        self.assertNotIn("FAKE_TEST_SECRET", str(e.exception))
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_hardlink_and_symlink_rejected_without_changing_target(self):
+        target = self.path.with_name("target.json")
+        target.write_text(json.dumps(self.cfg), encoding="utf-8")
+        before = target.read_bytes()
+        try:
+            os.link(target, self.path)
+        except OSError:
+            self.skipTest("filesystem has no hardlink support")
+        for operation in (api.load_config, lambda: api.save_config("new=value", "uid")):
+            with self.assertRaises(SystemExit):
+                operation()
+        self.assertEqual(target.read_bytes(), before)
+        self.path.unlink()
+        try:
+            self.path.symlink_to(target)
+        except OSError:
+            return  # Windows developer-mode symlink permission may be unavailable
+        for operation in (api.load_config, lambda: api.save_config("new=value", "uid")):
+            with self.assertRaises(SystemExit):
+                operation()
+        self.assertTrue(self.path.is_symlink())
+        self.assertEqual(target.read_bytes(), before)
+
+    def test_unsafe_posix_parent_refused(self):
+        if os.name == "nt":
+            self.skipTest("POSIX permissions only")
+        self.path.write_text(json.dumps(self.cfg), encoding="utf-8")
+        self.path.parent.chmod(0o777)
+        try:
+            with self.assertRaises(SystemExit):
+                api.load_config()
+            with self.assertRaises(SystemExit):
+                api.save_config("new=value", "uid")
+        finally:
+            self.path.parent.chmod(0o700)
 
     def test_bad_config_does_not_leak_body(self):
         self.path.write_text('{"cookie":"FAKE_TEST_SECRET", "uid":')

@@ -15,4 +15,4 @@
 
 用本地交互终端执行同一技能目录的 `xiumi_cli.py login`；Cookie 输入不回显，新凭据先进行只读验证，验证失败不会覆盖旧凭据。用 `xiumi_cli.py auth-check` 独立检查会话，正常结果不会打印文章信息。
 
-凭据仍使用兼容 JSON 格式（非加密），可通过 `XIUMI_CONFIG` 指定自有文件。未指定时优先使用 `~/.dsh/xiumi.json`，仍兼容旧脚本目录凭据。新写入默认为用户目录，POSIX 平台限制为 0600；Windows 继承目录 ACL，请确保凭据目录仅自己可访问。不要把配置放入公开仓库、同步盘或日志。
+凭据默认保存在 `~/.dsh/xiumi.json`，可通过 `XIUMI_CONFIG` 指定自有文件。Windows 新写入通过当前用户 DPAPI 加密；macOS / Linux 限制为当前用户所有、0600 的本地 JSON（未加密）。旧文件仍可读取，用户本地执行 `auth-migrate` 可离线迁移，旧位置不自动删除。不要把配置放入公开仓库、同步盘或日志。

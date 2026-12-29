@@ -14,7 +14,7 @@ import tempfile
 import unittest
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(os.environ.get("XIUMI_SKILL_TEST_ROOT", Path(__file__).resolve().parents[1]))
 SKILL = ROOT / "skills" / "xiumi-wechat-article"
 ASSETS = SKILL / "assets"
 SCRIPTS = SKILL / "scripts"

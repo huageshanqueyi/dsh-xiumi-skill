@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
 import hashlib
 import json
@@ -40,18 +41,24 @@ UA = (
 
 # ---------------------------------------------------------------- 凭据
 
+def _default_config_path() -> Path:
+    return Path(os.environ.get("XIUMI_CONFIG") or (Path.home() / ".dsh" / "xiumi.json")).expanduser()
+
+
 def config_path() -> Path:
     """显式配置、历史配置兼容；首次保存默认 ~/.dsh/xiumi.json。"""
-    if os.environ.get("XIUMI_CONFIG"):
-        return Path(os.environ["XIUMI_CONFIG"]).expanduser()
-    home = Path.home() / ".dsh" / "xiumi.json"
+    home = _default_config_path()
     legacy = Path(__file__).resolve().parent / ".xiumi.json"
-    if home.exists() or not legacy.exists():
+    # Dangling links are still existing directory entries: fail closed instead of
+    # silently selecting a different account.
+    if os.environ.get("XIUMI_CONFIG") or os.path.lexists(home) or not os.path.lexists(legacy):
         return home
     return legacy
 
 
 _LOGIN_HINT = "请重新获取秀米浏览器登录后的 cookie，并运行 xiumi_cli.py login"
+_DPAPI_FORMAT = "xiumi-windows-dpapi-v1"
+_MAX_CONFIG = 1024 * 1024
 
 
 def _validate_config(cfg) -> dict:
@@ -66,45 +73,183 @@ def _validate_config(cfg) -> dict:
     return {**cfg, "uid": str(uid)}
 
 
-def _restrict_file(p: Path) -> None:
-    # Windows 的 chmod 不能构建仅当前用户的 DACL，继承配置目录 ACL。
-    if os.name != "nt":
+def _windows_dpapi(data: bytes, *, protect: bool) -> bytes:
+    """Current-user Windows DPAPI without prompts or optional dependencies."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Blob(ctypes.Structure):
+        _fields_ = [("cbData", wintypes.DWORD), ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+
+    crypt = ctypes.WinDLL("crypt32", use_last_error=True)
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    # Both APIs use a DATA_BLOB pointer and allocate the output with LocalAlloc.
+    fn = crypt.CryptProtectData if protect else crypt.CryptUnprotectData
+    fn.argtypes = [ctypes.POINTER(Blob), ctypes.c_void_p, ctypes.POINTER(Blob),
+                   ctypes.c_void_p, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(Blob)]
+    fn.restype = wintypes.BOOL
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel.LocalFree.restype = ctypes.c_void_p
+    source = (ctypes.c_ubyte * len(data)).from_buffer_copy(data)
+    input_blob = Blob(len(data), source)
+    output_blob = Blob()
+    try:
+        # CRYPTPROTECT_UI_FORBIDDEN; deliberately NOT LOCAL_MACHINE.
+        if not fn(ctypes.byref(input_blob), None, None, None, None, 1, ctypes.byref(output_blob)):
+            raise OSError("Windows DPAPI failed")
+        return ctypes.string_at(output_blob.pbData, output_blob.cbData)
+    finally:
+        ctypes.memset(source, 0, len(data))
+        if output_blob.pbData:
+            ctypes.memset(output_blob.pbData, 0, output_blob.cbData)
+            kernel.LocalFree(output_blob.pbData)
+
+
+def _encode_config(cfg: dict) -> bytes:
+    raw = json.dumps(cfg, ensure_ascii=False, indent=1).encode("utf-8")
+    if os.name == "nt":
         try:
-            p.chmod(0o600)
-            if stat.S_IMODE(p.stat().st_mode) & 0o077:
-                raise OSError("权限过宽")
-        except OSError:
-            raise SystemExit("无法收紧秀米凭据文件权限，请检查所有者权限（应为 0600）。") from None
+            sealed = _windows_dpapi(raw, protect=True)
+            # Do not replace a working credential unless the new blob round-trips.
+            if _windows_dpapi(sealed, protect=False) != raw:
+                raise OSError("Windows DPAPI round-trip failed")
+        except Exception:
+            raise SystemExit("无法使用当前 Windows 用户加密秀米凭据，原配置未覆盖。") from None
+        raw = json.dumps({"format": _DPAPI_FORMAT, "blob": base64.b64encode(sealed).decode("ascii")},
+                         indent=1).encode("utf-8")
+    if len(raw) > _MAX_CONFIG:
+        raise SystemExit("秀米凭据文件超出大小限制。")
+    return raw
+
+
+def _decode_config(raw: bytes) -> tuple[dict, bool]:
+    try:
+        obj = json.loads(raw.decode("utf-8"))
+    except (UnicodeError, json.JSONDecodeError):
+        raise SystemExit("无法读取秀米凭据文件。" + _LOGIN_HINT) from None
+    if isinstance(obj, dict) and obj.get("format") == _DPAPI_FORMAT:
+        if os.name != "nt":
+            raise SystemExit("该凭据受 Windows DPAPI 保护，只能在原 Windows 用户下打开。" + _LOGIN_HINT)
+        try:
+            if set(obj) != {"format", "blob"} or not isinstance(obj["blob"], str):
+                raise ValueError("invalid envelope")
+            sealed = base64.b64decode(obj["blob"], validate=True)
+            decoded = json.loads(_windows_dpapi(sealed, protect=False).decode("utf-8"))
+        except Exception:
+            raise SystemExit("当前 Windows 用户无法解密秀米凭据；原文件保持不变。" + _LOGIN_HINT) from None
+        return _validate_config(decoded), True
+    # Old configurations remain usable; encryption migration requires an explicit
+    # local command (or a successful login) rather than silently overwriting data.
+    return _validate_config(obj), False
+
+
+def _check_file(st) -> None:
+    # Reparse points, symlinks and shared hardlinks are never valid credential
+    # targets. Ensure a regular file before opening (e.g. avoid blocking on FIFO).
+    if (not stat.S_ISREG(st.st_mode) or st.st_nlink != 1
+            or getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+        raise SystemExit("秀米凭据必须是非链接的普通文件。")
+    if os.name != "nt" and st.st_uid != os.getuid():
+        raise SystemExit("秀米凭据必须归当前用户所有。")
+
+
+def _check_parent(p: Path) -> None:
+    # POSIX ACL/chmod cannot defend against another user replacing an entry in
+    # an untrusted writable directory. Read-only or user-owned parents work.
+    if os.name != "nt":
+        st = p.parent.stat()
+        if st.st_uid != os.getuid() or st.st_mode & 0o022:
+            raise SystemExit("秀米凭据目录必须归当前用户所有，且组/其他用户不得写入。")
+
+
+def _read_config(p: Path) -> tuple[dict, bool, os.stat_result]:
+    if not os.path.lexists(p):
+        raise SystemExit(f"缺少凭据 {p}\n{_LOGIN_HINT}")
+    try:
+        _check_parent(p)
+        initial = p.lstat()
+        _check_file(initial)
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(p, flags)
+        with os.fdopen(fd, "rb") as fp:
+            current = os.fstat(fp.fileno())
+            _check_file(current)
+            if not os.path.samestat(initial, current) or not os.path.samestat(p.lstat(), current):
+                raise SystemExit("读取秀米凭据时文件发生变化；请重试。")
+            if os.name != "nt":
+                # chmod the open descriptor, not an attacker-replaceable path.
+                os.fchmod(fp.fileno(), 0o600)
+                if stat.S_IMODE(os.fstat(fp.fileno()).st_mode) & 0o077:
+                    raise OSError("permissions too broad")
+            raw = fp.read(_MAX_CONFIG + 1)
+            if len(raw) > _MAX_CONFIG:
+                raise SystemExit("秀米凭据文件超出大小限制。")
+            finished = os.fstat(fp.fileno())
+            if current.st_size != finished.st_size or current.st_mtime_ns != finished.st_mtime_ns:
+                raise SystemExit("读取秀米凭据时文件发生变化；请重试。")
+    except OSError:
+        raise SystemExit("无法安全读取秀米凭据文件；请检查文件与目录权限。" + _LOGIN_HINT) from None
+    cfg, sealed = _decode_config(raw)
+    return cfg, sealed, finished
 
 
 def load_config() -> dict:
-    p = config_path()
-    if not p.exists():
-        raise SystemExit(f"缺少凭据 {p}\n{_LOGIN_HINT}")
+    return _read_config(config_path())[0]
+
+
+def _write_config(p: Path, cfg: dict, *, expected=None, no_overwrite=False) -> Path:
+    raw = _encode_config(cfg)
+    t = None
     try:
-        cfg = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, UnicodeError, json.JSONDecodeError):
-        raise SystemExit("无法读取秀米凭据文件。" + _LOGIN_HINT) from None
-    cfg = _validate_config(cfg)
-    _restrict_file(p)
-    return cfg
+        p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        _check_parent(p)
+        if os.path.lexists(p):
+            _check_file(p.lstat())
+        fd, tmp = tempfile.mkstemp(prefix=".xiumi-", dir=p.parent)
+        t = Path(tmp)
+        with os.fdopen(fd, "wb") as fp:
+            if os.name != "nt":
+                os.fchmod(fp.fileno(), 0o600)
+            fp.write(raw)
+            fp.flush()
+            os.fsync(fp.fileno())
+        if no_overwrite:
+            # An existing destination may have a different account; no silent overwrite.
+            os.link(t, p)
+        else:
+            if os.path.lexists(p):
+                current = p.lstat()
+                _check_file(current)
+                if expected is not None and (not os.path.samestat(expected, current)
+                        or expected.st_mtime_ns != current.st_mtime_ns or expected.st_size != current.st_size):
+                    raise SystemExit("迁移前凭据已改变；未覆盖，请重新执行。")
+            elif expected is not None:
+                raise SystemExit("迁移前凭据已移动；未覆盖，请重新执行。")
+            os.replace(t, p)
+    except OSError:
+        raise SystemExit("无法安全写入秀米凭据文件；请检查权限或现有配置，原配置未覆盖。") from None
+    finally:
+        if t is not None:
+            t.unlink(missing_ok=True)
+    return p
 
 
 def save_config(cookie: str, uid: str) -> Path:
     cfg = _validate_config({"cookie": cookie, "uid": uid})
-    # 旧位置仍可读取，但首次或重新登录时迁移到用户目录；显式配置路径优先。
-    p = Path(os.environ.get("XIUMI_CONFIG") or (Path.home() / ".dsh" / "xiumi.json")).expanduser()
-    p.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=".xiumi-", dir=p.parent)
-    t = Path(tmp)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fp:
-            json.dump(cfg, fp, ensure_ascii=False, indent=1)
-        _restrict_file(t)
-        os.replace(t, p)
-    finally:
-        t.unlink(missing_ok=True)
-    return p
+    return _write_config(_default_config_path(), cfg)
+
+
+def migrate_config() -> tuple[Path, Path, bool]:
+    """Explicit local migration, no requests, preserve any legacy source file."""
+    source = config_path()
+    destination = _default_config_path()
+    cfg, sealed, original = _read_config(source)
+    same_path = source.absolute() == destination.absolute()
+    if same_path and (os.name != "nt" or sealed):
+        return source, destination, False
+    _write_config(destination, cfg, expected=original if same_path else None,
+                  no_overwrite=not same_path)
+    return source, destination, True
 
 
 # ---------------------------------------------------------------- HTTP
@@ -403,8 +548,7 @@ class Paper:
         cfg = load_config()
         if not cfg.get("uid"):
             raise SystemExit(
-                "凭据里缺少 uid。浏览器控制台执行下面这行，把结果填进 "
-                f"{config_path()} 的 uid 字段：\n"
+                "凭据里缺少 uid。浏览器控制台执行下面这行，重新运行 login 并输入 uid：\n"
                 "angular.element(document.body).injector()"
                 ".get('authManager').authStatus().userInfo.unique_uid"
             )

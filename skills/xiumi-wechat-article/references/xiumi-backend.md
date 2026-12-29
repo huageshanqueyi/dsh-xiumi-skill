@@ -88,8 +88,12 @@ python "$SKILL/scripts/xiumi_cli.py" login
 # 仅检查登录态（不修改图文）
 python "$SKILL/scripts/xiumi_cli.py" auth-check
 
-# 看有哪些图文
+# 看有哪些图文（自动从 0 页读到空页，可指定单页）
 python "$SKILL/scripts/xiumi_cli.py" list
+python "$SKILL/scripts/xiumi_cli.py" list --page 1 --page-size 100
+
+# 本地迁移既有凭据；不联网
+python "$SKILL/scripts/xiumi_cli.py" auth-migrate
 
 # 导出文字块清单（改稿从这里开始）
 python "$SKILL/scripts/xiumi_cli.py" text 734920835
@@ -130,18 +134,15 @@ python "$SKILL/scripts/xiumi_cli.py" new 734920835 "新推文标题" "摘要"
 `login` 需要的 cookie 是 **httpOnly 的 `sid`**，`document.cookie` 里拿不到。取法：
 
 - 浏览器 F12 → Network → 任一 xiumi.us 请求 → Request Headers → 整行 Cookie
-- 或用 CDP：`Network.getAllCookies` 过滤 `domain` 含 `xiumi`（详见 `xiumi-workflow.md` 第 8 节）
+- 或由用户在本地已登录且同源的浏览器获取（详见 `xiumi-workflow.md` 第 8 节）；不要在聊天或 Agent 日志里输出 Cookie。
 
-凭据存在 `~/.dsh/xiumi.json`（或 `$XIUMI_CONFIG` 指定的位置）：
+凭据默认在 `~/.dsh/xiumi.json`（或 `$XIUMI_CONFIG`）。Windows 新写入采用当前用户 DPAPI 加密，不可用时拒绝写入、不降级为明文；macOS / Linux 使用当前用户所有、权限 0600 的本地 JSON（未加密）。
+旧明文文件仍可读取；用户本地运行 `auth-migrate` 可升级格式，旧脚本目录的文件会保留，确认 `auth-check` 成功后再由用户自行清理。Windows 加密凭据不可直接复制给其他用户、设备或旧版插件；降级请重新登录。
 
-```json
-{ "cookie": "sid=…; _ga=…", "uid": "<32位账号标识>" }
-```
-
-> 这是登录态，**不要提交进 git、不要贴进对话**。
->
-> `sid` 过期后所有命令都返回 `HTTP 401`。脚本会直接告诉你「登录已过期，重新取 cookie」，
-> 不会只抛一个 traceback。`list` 能跑通就说明凭据还有效——排查时先跑它。
+> 这是登录态，**不要提交进 git、不要贴进对话**。仅在本地交互终端用 `login` 输入凭据。
+> `sid` 过期时使用 `auth-check` 验证后重新登录。读取列表不能验证 uid 是否正确，不会自动写入稿件。
+> 分页只列出该 API 的图文范围（by/untag）；列表变化可能造成重复，脚本会报错，不会假装已读完。
+> 默认最多请求 100 页（包含结束空页），可提高 `--max-pages` 到 1000 或使用 `--page N` 单页查询。
 
 ## 5 什么时候还得开浏览器
 

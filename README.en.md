@@ -33,7 +33,7 @@ The skill itself:
 - **Images**: 2.35:1 and 1:1 covers, inline image sizing and compression, image-generation prompt templates
 - **HTML output**: a single inline-styled file compatible with WeChat (no `<style>`, no JS, table borders inline), in a preview build and a paste build
 - **Checks**: `check_article.py` verifies headline and summary length, outbound links, banned tags, overlong paragraphs and sensitive words, and under `theme: dept` walks the department spec line by line
-- **Editing an existing draft**: `xiumi_cli.py list / check / pull / text / edit / push` with three safeguards — full block-id validation, a `saved_at` concurrency check, and an on-disk recovery file when a save fails
+- **Editing an existing draft** (automatic pagination; select a page with `--page`): `xiumi_cli.py list / check / pull / text / edit / push` with three safeguards — full block-id validation, a `saved_at` concurrency check, and an on-disk recovery file when a save fails
 
 ## What's new in 1.8: offline checks and comparison
 
@@ -87,7 +87,7 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 - DSH: retains the previous 0.2.2 / 0.3 declaration. Version 1.8.4 uses a bounded forward-installation range, `>=0.4.0-alpha.1 <0.5.0-0`, admitting later 0.4 prereleases and stable releases but excluding 0.5.0 (including prereleases) and above. Admission of an untested version does not guarantee runtime compatibility. The real Linux Node 24 host matrix remains 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, 0.4.0-alpha.3 and 0.4.0-rc.1: skill registration, resources, read-only health, unload/reload and tarball installation/removal in isolated profiles. Future version strings are evaluated with the real DSH engine checker, not future host installations. Run `xiumi_skill_health` after updating; incompatible host APIs report an error or stop activation safely, and a verified host version remains the fallback. Use latest for everyday work. No Xiumi sign-in, live draft mutation, model requests or desktop UI validation was performed.
 - Node.js: `^22.19.0 || >=24.0.0` (as declared by the package)
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
-- Editing an existing draft needs a Xiumi account cookie and uid in `~/.dsh/xiumi.json`
+- Editing an existing draft needs a Xiumi account cookie and uid. New Windows logins use current-user DPAPI encryption; macOS/Linux use a local mode-0600 JSON file (not encrypted). Legacy files remain readable; run `xiumi_cli.py auth-migrate` locally for migration without network access or deleting the legacy location. See [credential migration and pagination](docs/CREDENTIALS.md).
 
 The `xiumi_skill_health` tool reports the active resource root and package/skill versions, and checks known DSH profiles, legacy plugin directories and user/project skill copies. It is read-only and never synchronizes or removes files automatically. Profiles may intentionally use different versions.
 
@@ -107,7 +107,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-rc.1
 npm run test:dsh -- /path/to/dsh-test
 # Requires pnpm 12 on PATH; test the actual packed tarball
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.4.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.5.tgz
 ```
 
 ## Publishing to the community catalog

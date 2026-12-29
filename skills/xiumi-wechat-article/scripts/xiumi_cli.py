@@ -2,7 +2,8 @@
 
     python scripts/xiumi_cli.py login              配置 cookie 与 uid
     python scripts/xiumi_cli.py auth-check         只读验证会话是否有效
-    python scripts/xiumi_cli.py list               列出账号里的图文
+    python scripts/xiumi_cli.py auth-migrate       本地迁移旧凭据（不联网）
+    python scripts/xiumi_cli.py list [--page N]     分页列出账号里的图文
     python scripts/xiumi_cli.py text   <id> [out]  导出文字块清单（改稿先看这个）
     python scripts/xiumi_cli.py pull   <id> [out]  下载完整文档 JSON
     python scripts/xiumi_cli.py push   <id> <doc>  写回整份文档
@@ -32,7 +33,9 @@
 
 from __future__ import annotations
 
+import argparse
 import json
+import os
 from getpass import getpass
 import warnings
 from getpass import GetPassWarning
@@ -43,7 +46,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from xiumi_io import Paper, request, save_config  # noqa: E402
+from xiumi_io import Paper, request, save_config, migrate_config  # noqa: E402
 
 for _stream in (sys.stdout, sys.stderr):
     if hasattr(_stream, "reconfigure"):
@@ -56,9 +59,9 @@ for _stream in (sys.stdout, sys.stderr):
 # ------------------------------------------------------------------ login
 
 def cmd_login(_args):
-    print("秀米登录后的 cookie 拿法（二选一）：")
-    print("  A) F12 → Network → 任一 xiumi.us 请求 → Request Headers → 复制 Cookie 整行")
-    print("  B) 用 CDP 导出已登录浏览器的 httpOnly cookie（见 references/xiumi-workflow.md）")
+    print("秀米登录后的 Cookie 由账号本人在本地获取：")
+    print("  F12 → Network → 确认主机为 xiumi.us 的请求 → Request Headers → 复制 Cookie 整行")
+    print("  不要将 Cookie 粘贴到对话、工具参数或日志。")
     # 不回显 Cookie；无法关闭回显时失败，不降级到 input。
     try:
         with warnings.catch_warnings():
@@ -73,15 +76,27 @@ def cmd_login(_args):
     _check_auth({"cookie": cookie, "uid": uid})
     p = save_config(cookie, uid)
     print(f"连接正常，已写入 {p}")
-    print("凭据仍为本地 JSON，请不要提交、分享或上传；Windows 由文件夹 ACL 控制访问权限。")
+    print("Windows 使用当前用户 DPAPI 加密；macOS / Linux 使用 0600 权限的本地 JSON。")
+    print("不要提交、分享或上传凭据文件。")
     if not uid:
         print("提示：没有 uid 仍可读取，但编辑前需补齐 uid。")
+
+
+def _list_response_valid(r):
+    if not isinstance(r, dict) or not isinstance(r.get("data"), list) or r.get("success") is False:
+        return False
+    code = r.get("code")
+    try:
+        number = int(code)
+    except (TypeError, ValueError):
+        return True
+    return 0 <= number < 400
 
 
 def _check_auth(credentials=None):
     r = request("/api/shows/by/untag?show_type=paper&limit=1&page=0",
                 credentials=credentials)
-    if not isinstance(r, dict) or not isinstance(r.get("data"), list):
+    if not _list_response_valid(r):
         raise SystemExit("无法验证登录状态：API 未返回预期列表。请检查登录状态并运行 login。")
 
 
@@ -90,16 +105,89 @@ def cmd_auth_check(_args):
     print("秀米登录状态正常（只读验证，未修改稿件）。")
 
 
+def cmd_auth_migrate(_args):
+    source, destination, migrated = migrate_config()
+    if migrated:
+        print(f"本地凭据迁移成功：{destination}（未联网）")
+        if source.absolute() != destination.absolute():
+            print(f"旧文件仍保留：{source}。确认 auth-check 成功后由用户自行清理。")
+    else:
+        print(f"凭据已采用当前平台支持的格式和权限：{destination}（未联网）")
+    if os.name == "nt":
+        print("凭据使用当前 Windows 用户 DPAPI 保护；旧版插件无法读取加密文件。")
+    else:
+        print("凭据使用 0600 文件权限；未加密。")
+
+
 # ------------------------------------------------------------------ 读取
 
-def cmd_list(_args):
-    r = request("/api/shows/by/untag?show_type=paper&limit=100&page=0&sort_by=created")
-    rows = r.get("data", [])
+def _bounded_int(low, high):
+    def parse(value):
+        try:
+            number = int(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"需要 {low} 至 {high} 的整数") from None
+        if not low <= number <= high:
+            raise argparse.ArgumentTypeError(f"需要 {low} 至 {high} 的整数")
+        return number
+    return parse
+
+
+def _list_page(page: int, limit: int) -> list:
+    r = request(f"/api/shows/by/untag?show_type=paper&limit={limit}&page={page}&sort_by=created")
+    # Do not conflate an authentication/business error or a changed response
+    # envelope with an empty account or an end-of-pagination marker.
+    if not _list_response_valid(r):
+        raise SystemExit(f"第 {page} 页未返回预期图文列表；未完成查询，请运行 auth-check 后重试。")
+    if len(r["data"]) > limit:
+        raise SystemExit(f"第 {page} 页返回数量超过请求限制；未完成查询，请尝试单页。")
+    rows = []
+    for row in r["data"]:
+        if not isinstance(row, dict):
+            raise SystemExit(f"第 {page} 页图文数据格式异常；未完成查询。")
+        show_id = row.get("show_id")
+        if (not isinstance(show_id, (str, int)) or isinstance(show_id, bool)
+                or not str(show_id).isascii() or not str(show_id).isdigit()):
+            raise SystemExit(f"第 {page} 页缺少有效图文编号；未完成查询。")
+        # Keep each record to one terminal line; the server owns this text.
+        def display(value):
+            if not isinstance(value, str):
+                return ""
+            return "".join(ch if ch.isprintable() else " " for ch in value)
+        rows.append((str(show_id), display(row.get("saved_at"))[:19], display(row.get("title"))))
+    return rows
+
+
+def cmd_list(args):
+    parser = argparse.ArgumentParser(prog="xiumi_cli.py list",
+        description="默认从第 0 页读取至空页；可指定单页；只读，不修改稿件。")
+    parser.add_argument("--page", type=_bounded_int(0, 1_000_000), help="只读取指定的 0 起始页")
+    parser.add_argument("--page-size", type=_bounded_int(1, 100), default=100, help="每页 1–100 条（默认 100）")
+    parser.add_argument("--max-pages", type=_bounded_int(1, 1000), help="自动分页上限（默认 100）")
+    opt = parser.parse_args(args)
+    if opt.page is not None and opt.max_pages is not None:
+        parser.error("--page 和 --max-pages 不能同时使用")
+    rows = []
+    seen = set()
+    for page in [opt.page] if opt.page is not None else range(opt.max_pages or 100):
+        batch = _list_page(page, opt.page_size)
+        if not batch:
+            break
+        # Duplicates can indicate a service ignoring the page or simultaneous
+        # changes to the collection. Fail instead of silently omitting drafts.
+        for row in batch:
+            if row[0] in seen:
+                raise SystemExit(f"第 {page} 页出现重复图文编号；列表可能已变化，未完成查询，请重试或指定 --page。")
+            seen.add(row[0])
+            rows.append(row)
+    else:
+        if opt.page is None:
+            raise SystemExit("已达到自动分页上限但未读到空页；未完成查询，可提高 --max-pages 或指定 --page。")
     if not rows:
         print("（没有图文）")
         return
-    for p in rows:
-        print(f"{p['show_id']}  {p.get('saved_at', '')[:19]}  {p.get('title', '')}")
+    for show_id, saved_at, title in rows:
+        print(f"{show_id}  {saved_at}  {title}")
 
 
 def cmd_meta(args):
@@ -331,6 +419,7 @@ def cmd_new(args):
 COMMANDS = {
     "login": cmd_login,
     "auth-check": cmd_auth_check,
+    "auth-migrate": cmd_auth_migrate,
     "list": cmd_list,
     "meta": cmd_meta,
     "text": cmd_text,
@@ -351,7 +440,8 @@ SPEC: dict[str, tuple[int, int | None, str]] = {
     # 命令: (最少参数, 最多参数, 用法)
     "login": (0, 0, "login"),
     "auth-check": (0, 0, "auth-check"),
-    "list": (0, 0, "list"),
+    "auth-migrate": (0, 0, "auth-migrate"),
+    "list": (0, None, "list [--page N] [--page-size N] [--max-pages N]"),
     "meta": (1, 1, "meta <id>"),
     "text": (1, 2, "text <id> [输出文件]"),
     "pull": (1, 2, "pull <id> [输出文件]"),
