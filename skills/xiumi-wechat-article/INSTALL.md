@@ -106,7 +106,7 @@ Claude Code、以及其他支持 `SKILL.md` 约定的 agent，把这个文件夹
 python "$SKILL/scripts/xiumi_cli.py" login
 ```
 
-它会把 cookie 和账号 uid 存到 `~/.dsh/xiumi.json`（可用 `$XIUMI_CONFIG` 改位置）。
-cookie 是 httpOnly 的 `sid`，`document.cookie` 拿不到，得从 F12 的 Network 面板复制，或用 CDP 导出——两种方法都写在 `references/xiumi-backend.md` 第 4 节。
+它会把 cookie 和账号 uid 存到 `~/.dsh/xiumi.json`（可用 `$XIUMI_CONFIG` 改位置）。Windows 新写入默认使用当前用户 DPAPI 加密；macOS / Linux 为权限 0600 的本地 JSON（未加密）。旧文件仍可读取，运行 `xiumi_cli.py auth-migrate` 进行不联网的本地迁移。Cookie 只在用户的本地交互终端输入，不得贴入对话或日志。
+cookie 是 httpOnly 的 `sid`，`document.cookie` 拿不到，请由账号本人从官方 xiumi.us 请求的 F12 Network 面板复制，详见 `references/xiumi-backend.md` 第 4 节。
 
 **这份凭据等于登录态**，不要提交进 git、不要贴进对话。不用接口的话完全不需要这一步，纯写稿/排版照常。

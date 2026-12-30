@@ -139,42 +139,17 @@
 
 顺序建议：先接口改完所有文字 → 需要动结构时开浏览器 → 最后接口 `check` 一遍，确认界面操作没把文字弄坏。
 
-## 8 从已登录浏览器取 cookie（给接口用）
+## 8 从已登录浏览器配置 Cookie（给接口用）
 
-`document.cookie` 只有 `_ga`，登录态在 httpOnly 的 `sid` 里，必须走 CDP：
+此步骤只由账号登录本人在本地执行。登录态在 HttpOnly 的 `sid`，`document.cookie` 无法读取它。
 
-```js
-// 在 CDP 连接里执行
-await send('Network.enable');
-const { cookies } = await send('Network.getAllCookies');
-const str = cookies.filter(c => /xiumi/i.test(c.domain))
-                   .map(c => `${c.name}=${c.value}`).join('; ');
-// str 交给 python "$SKILL/scripts/xiumi_cli.py" login
-```
-
-浏览器需要以 `--remote-debugging-port=9222` 启动，profile 里保持已登录状态。
-**窗口要给真实尺寸**（如 `--window-size=1500,1000`），否则 `innerWidth` 只有 500×320，坐标全错；
-`Emulation.setDeviceMetricsOverride` 不能替代，会和真实布局不符。
-
-启动命令（用户已登录过的 profile 直接复用，不用重新扫码）：
-
-```bash
-msedge.exe --remote-debugging-port=9222 \
-  --user-data-dir="C:\Users\<你>\.dsh\xiumi-browser" \
-  --window-size=1500,1000 "https://xiumi.us/#/"
-```
-
-取 cookie + uid 一步到位（uid 从 Angular injector 里读，`document.cookie` 拿不到）：
+1. 在本人已登录的浏览器打开 `https://xiumi.us`，F12 → Network，选择官方同源请求（确认主机为 `xiumi.us`），在 Request Headers 中复制 Cookie。
+2. 本地交互终端运行 `python "$SKILL/scripts/xiumi_cli.py" login`，在不回显的输入提示中粘贴 Cookie。不要将 Cookie 粘贴到聊天、Agent 工具参数、日志或公开文件。
+3. uid 若未知可先留空，读取与编辑权限不同。uid 可从本人已登录的官方页面本地控制台查看：
 
 ```js
-const { cookies } = await send('Network.getAllCookies');
-const str = cookies.filter(c => /xiumi/i.test(c.domain))
-                   .map(c => `${c.name}=${c.value}`).join('; ');
-// 同一页面里执行，拿 uid：
 angular.element(document.body).injector()
   .get('authManager').authStatus().userInfo.unique_uid
 ```
 
-两段结果写进 `~/.dsh/xiumi.json`（`{"cookie": "...", "uid": "..."}`）后，先跑
-`python "$SKILL/scripts/xiumi_cli.py" list` 验证；能列出图文就说明 cookie 与 uid 都对。
-`list` 报 `HTTP 401` 是 cookie 过期，不是 uid 的问题。
+4. 保存后通过 `python "$SKILL/scripts/xiumi_cli.py" auth-check` 只读验证登录态；确定 uid 后可重新执行 `login`。旧凭据用户可先运行 `auth-migrate`，只在本地迁移，不访问秀米。

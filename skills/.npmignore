@@ -1,0 +1,9 @@
+**/.xiumi.json
+**/xiumi.json
+**/.xiumi-*
+**/unsaved-*.json
+**/__pycache__/
+**/*.py[cod]
+**/.env
+**/.env.*
+**/.npmrc

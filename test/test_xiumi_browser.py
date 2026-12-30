@@ -1,11 +1,12 @@
 """Browser helper tests: opens no real browser."""
 import contextlib
 import io
+import os
 import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/xiumi-wechat-article/scripts"))
+sys.path.insert(0, str(Path(os.environ.get("XIUMI_SKILL_TEST_ROOT", Path(__file__).resolve().parents[1])) / "skills/xiumi-wechat-article/scripts"))
 import xiumi_browser as helper
 
 

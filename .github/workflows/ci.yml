@@ -41,6 +41,7 @@ jobs:
       # fixtures and the standard library. No account or API keys are needed.
       - run: npm test
       - run: npm run test:skill
+      - run: npm run test:packed
 
   dsh-integration:
     name: Real DSH ${{ matrix.dsh }} on Linux
@@ -49,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1']
+        dsh: ['0.3.0-rc.4', '0.3.0-rc.5', '0.4.0-alpha.1', '0.4.0-alpha.2', '0.4.0-alpha.3', '0.4.0-rc.1', '0.4.0-rc.2', '0.4.1-alpha.1']
     steps:
       - uses: actions/checkout@v4
         with:

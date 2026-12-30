@@ -8,3 +8,6 @@ __pycache__/
 .npmrc
 xiumi.json
 unsaved-*.json
+
+.xiumi.json
+.xiumi-*

@@ -1,6 +1,6 @@
 {
   "name": "dsh-xiumi-skill",
-  "version": "1.8.4",
+  "version": "1.8.5",
   "description": "秀米 / 微信公众号文章创作、排版与改稿助手：标题摘要、部门排版、封面配图、可粘贴 HTML、离线质检与原稿对比；按块修改已有稿件并保留排版，提供并发校验和保存失败恢复。",
   "type": "module",
   "main": "lib/index.js",
@@ -50,8 +50,9 @@
   "scripts": {
     "test": "node test/run-all.mjs",
     "test:dsh": "node test/dsh-host-smoke.mjs",
-    "test:skill": "python -B test/skill-smoke.py && python -B test/test_xiumi_auth.py && python -B test/test_xiumi_browser.py",
-    "test:dsh-profile": "node test/dsh-profile-smoke.mjs"
+    "test:skill": "python -B test/skill-smoke.py && python -B test/test_xiumi_auth.py && python -B test/test_xiumi_browser.py && python -B test/test_xiumi_list.py",
+    "test:dsh-profile": "node test/dsh-profile-smoke.mjs",
+    "test:packed": "node test/packed-python.mjs"
   },
   "license": "MIT",
   "repository": {
