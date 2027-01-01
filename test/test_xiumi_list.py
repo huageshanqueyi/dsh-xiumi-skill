@@ -76,7 +76,7 @@ class TestPagination(unittest.TestCase):
     def test_empty_and_invalid_results_are_distinct(self):
         output, _ = self.run_pages({0: {"data": []}})
         self.assertIn("没有图文", output)
-        for invalid in ({"message":"FAKE_TEST_SECRET"}, {"data": [{"title": "FAKE_TEST_SECRET"}]}, {"data": None}, {"code": -5, "data": []}, {"success": False, "data": []}):
+        for invalid in ({"message":"FAKE_TEST_SECRET"}, {"data": [{"title": "FAKE_TEST_SECRET"}]}, {"data": None}, {"code": -5, "data": []}, {"success": False, "data": []}, {"code":"error","data":[]}, {"code":"Failed","data":[]}, {"code":True,"data":[]}, {"code":-0.5,"data":[]}, {"code":299,"data":[]}, {"status":"bad","data":[]}, {"error":"failed","data":[]}):
             output, _ = self.run_pages({0: invalid}, error="未完成查询")
             self.assertEqual(output, "")
 

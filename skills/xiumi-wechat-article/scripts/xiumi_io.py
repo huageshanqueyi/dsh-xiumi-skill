@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import gzip
 import hashlib
+import html as html_lib
 import json
 import os
 import random
@@ -280,6 +281,42 @@ def _auth_error(response) -> bool:
         r"session[ _:-]*expired|未登录|登录已?过期|登录失效|请先登录", msg))
 
 
+# Xiumi's documented/observed success code is 2. Also accept the conventional
+# explicit 0 / 200 forms, never arbitrary positive numbers, bools or floats.
+_SUCCESS_CODES = {0, 2, 200}
+_SUCCESS_STRINGS = {str(code) for code in _SUCCESS_CODES}
+
+
+def _success_code(value) -> bool:
+    return (type(value) is int and value in _SUCCESS_CODES
+            or type(value) is str and value in _SUCCESS_STRINGS)
+
+
+def response_valid(response, *, require_confirmation=False) -> bool:
+    """Validate a business envelope without accepting unknown status values."""
+    if not isinstance(response, dict):
+        return False
+    statuses = [response[k] for k in ("code", "status") if k in response]
+    if any(not _success_code(v) for v in statuses):
+        return False
+    if "success" in response and response["success"] is not True:
+        return False
+    if "error" in response:
+        error = response["error"]
+        if error is not None and error is not False and not (type(error) is str and error == ""):
+            return False
+    return not require_confirmation or bool(statuses) or response.get("success") is True
+
+
+def require_write_success(response, operation: str) -> dict:
+    if not response_valid(response, require_confirmation=True):
+        code = response.get("code") if isinstance(response, dict) else None
+        # Only print short canonical numeric codes, never backend bodies/messages.
+        hint = f"（业务码 {code}）" if type(code) is int and -99999 <= code <= 99999 else ""
+        raise SystemExit(f"{operation}未确认成功{hint}；请只读检查远端状态，勿盲目重试。")
+    return response
+
+
 def request(path: str, method: str = "GET", body: dict | None = None, timeout: int = 60,
             *, credentials: dict | None = None):
     if not path.startswith("/api/"):
@@ -396,7 +433,7 @@ _BLOCK_END_RE = re.compile(r"</(p|div|section|li|h[1-6])>", re.I)
 # 零宽与排版控制字符：秀米里从 Word/网页粘来的正文常带 U+FEFF/ZWSP，
 # 留在末尾会让「末尾标点检查」误判成截断（实测 3 段被误报）。
 _INVISIBLE = "\ufeff\u200b\u200c\u200d\u2060\u00ad"
-_LEAD_ENTITY_RE = re.compile(r"^(?:&nbsp;|\s)+")
+_LEAD_ENTITY_RE = re.compile(r"^(?:&nbsp;|&#160;|&#x0*a0;|\s)+", re.I)
 
 
 def html_to_plain(html: str) -> str:
@@ -409,14 +446,8 @@ def html_to_plain(html: str) -> str:
     # 跨块分隔用双换行，后续再把 2+ 个折叠成恰好两个
     s = _BLOCK_END_RE.sub("\n\n", s)
     s = _TAG_RE.sub("", s)
-    s = (
-        s.replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", '"')
-        .replace("&#39;", "'")
-    )
+    # Decode HTML entities once, not recursively (e.g. &amp;lt; stays &lt;).
+    s = html_lib.unescape(s).replace("\xa0", " ")
     s = re.sub(r"[ \t]*\n[ \t]*", "\n", s)
     s = re.sub(r"\n{3,}", "\n\n", s)
     return s.strip(_INVISIBLE + " \t\n")
@@ -461,7 +492,37 @@ def detect_indent(html: str) -> str:
     """从原文里提取段首缩进（秀米正文普遍是 "&nbsp; &nbsp; "）。"""
     inner = html.split(">", 1)[-1] if ">" in html else html
     m = _LEAD_ENTITY_RE.match(inner)
-    return m.group(0) if m else "&nbsp; &nbsp; "
+    return m.group(0) if m else ""
+
+
+def replace_plain_block(original: str, new_plain: str) -> str:
+    """Never flatten rich text. Only replace the exact simple paragraph subset."""
+    if html_to_plain(original) == new_plain:
+        return original
+    # No attributes, styles, links, images, comments, unmatched tags or
+    # heterogeneous paragraph indentation may be destroyed by this rewrite.
+    para = re.compile(r"<p>((?:[^<>]|<br\s*/?>)*)</p>", re.I)
+    matches = list(para.finditer(original))
+    if not matches or "".join(m.group(0) for m in matches) != original:
+        raise SystemExit("该块包含富文本或非标准段落；为保留格式，请改用秀米浏览器。")
+    indents = [detect_indent(m.group(0)) for m in matches]
+    if any(indent != indents[0] for indent in indents):
+        raise SystemExit("该块各段缩进不一致；为保留格式，请改用秀米浏览器。")
+    return plain_to_html(new_plain, indents[0])
+
+
+def document_digest(doc: dict) -> str:
+    # Preserve dictionary insertion order: traversal indexes follow it.
+    return hashlib.sha256(json.dumps(doc, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def validate_document(doc) -> dict:
+    if not isinstance(doc, dict) or not isinstance(doc.get("cubes"), list):
+        raise SystemExit("未收到预期秀米完整图文结构；停止读取或写入。")
+    # The document endpoint itself returns a raw document, not a business envelope.
+    if "code" in doc and not _success_code(doc["code"]):
+        raise SystemExit("秀米未返回有效图文；停止读取或写入。")
+    return doc
 
 
 @dataclass
@@ -501,72 +562,129 @@ class Paper:
     def __init__(self, show_id: int, force: bool = False):
         try:
             self.show_id = int(str(show_id).strip())
+            if self.show_id <= 0:
+                raise ValueError
         except (TypeError, ValueError):
-            raise SystemExit(
-                f"show_id 必须是纯数字（形如 734920835），给的是 {show_id!r}。\n"
-                "编号在文末列表里：`xiumi_cli.py list`"
-            ) from None
+            raise SystemExit("show_id 必须是正整数；请运行 xiumi_cli.py list。") from None
         self._meta: dict | None = None
+        self._snapshot: dict | None = None
+        self._credentials: dict | None = None
+        # Retain old argument shape; no longer allows bypassing a race after load.
         self._force = force
-        self._snapshot_at: str | None = None
+
+    def _config(self) -> dict:
+        if self._credentials is None:
+            self._credentials = load_config()
+        return self._credentials
+
+    def _request(self, path, method="GET", body=None):
+        # Pin the same account for reading, comparing and saving within a process.
+        return request(path, method=method, body=body, credentials=self._config())
 
     def meta(self, refresh: bool = False) -> dict:
         if self._meta is None or refresh:
-            self._meta = request(f"/api/shows/{self.show_id}")["data"]
+            r = self._request(f"/api/shows/{self.show_id}")
+            if not response_valid(r) or not isinstance(r.get("data"), dict):
+                raise SystemExit("秀米未返回有效图文元数据；停止操作。")
+            self._meta = r["data"]
+            if "show_id" in self._meta:
+                rid = self._meta["show_id"]
+                if type(rid) not in (str, int) or str(rid) != str(self.show_id):
+                    raise SystemExit("秀米返回的图文编号不匹配；停止操作。")
         return self._meta
 
-    # -- 读 --
+    def _version(self, meta: dict) -> tuple[str, str]:
+        saved = meta.get("saved_at")
+        path = meta.get("show_data_path")
+        if not isinstance(saved, str) or not saved.strip() or not isinstance(path, str) or not path.strip():
+            raise SystemExit("图文缺少可验证的 saved_at 或数据路径；停止操作。")
+        return saved, path
+
+    def _account_tag(self):
+        uid = self._config().get("uid")
+        return hashlib.sha256(("xiumi-account:" + str(uid)).encode()).hexdigest() if uid else None
+
     def load(self) -> dict:
+        # Never retain a previous successful snapshot after a failed new load.
+        self._snapshot = None
         m = self.meta(refresh=True)
-        # 记住这份快照对应的 saved_at，save 时用来发现「读完之后别人改过」
-        self._snapshot_at = m.get("saved_at")
-        p = urllib.parse.quote(m["show_data_path"], safe="")
-        return request(
+        saved, path = self._version(m)
+        p = urllib.parse.quote(path, safe="")
+        doc = validate_document(self._request(
             f"/api/shows/{self.show_id}/data/editing"
             f"?path={p}&origin_tag={ORIGIN_TAG}&_t={int(time.time() * 1000)}"
-        )
+        ))
+        # Ensure the returned document belongs to a still-current version.
+        if self._version(self.meta(refresh=True)) != (saved, path):
+            raise SystemExit("读取期间图文发生变化；请重新读取。")
+        self._snapshot = {
+            "show_id": self.show_id,
+            "saved_at": saved,
+            "path_sha256": hashlib.sha256(path.encode()).hexdigest(),
+            "document_sha256": document_digest(doc),
+            "block_sha256": [document_digest(n) for n in _walk_texts(doc)],
+            "account_sha256": self._account_tag(),
+        }
+        return doc
+
+    def snapshot(self) -> dict:
+        if self._snapshot is None:
+            raise SystemExit("缺少当前图文读取基线；请先 load。")
+        # Copy mutable nested fields so callers cannot change comparison state.
+        return json.loads(json.dumps(self._snapshot))
+
+    def verify_snapshot(self, baseline: dict, *, force=False) -> None:
+        """Force authorizes stale full-document restore only, never wrong identity."""
+        current = self.snapshot()
+        if not isinstance(baseline, dict) or set(baseline) != set(current):
+            raise SystemExit("基线格式错误；请重新导出图文。")
+        hex256 = re.compile(r"[0-9a-f]{64}")
+        if (type(baseline["show_id"]) is not int
+                or not isinstance(baseline["saved_at"], str) or not baseline["saved_at"].strip()
+                or any(not isinstance(baseline[k], str) or not hex256.fullmatch(baseline[k])
+                       for k in ("path_sha256", "document_sha256"))
+                or not isinstance(baseline["block_sha256"], list)
+                or any(not isinstance(h, str) or not hex256.fullmatch(h) for h in baseline["block_sha256"])
+                or (baseline["account_sha256"] is not None
+                    and (not isinstance(baseline["account_sha256"], str)
+                         or not hex256.fullmatch(baseline["account_sha256"])))):
+            raise SystemExit("基线格式错误；请重新导出图文。")
+        if baseline["show_id"] != self.show_id:
+            raise SystemExit("基线图文编号与当前图文不一致；禁止覆盖。")
+        if baseline["account_sha256"] is not None and baseline["account_sha256"] != current["account_sha256"]:
+            raise SystemExit("基线账号与当前账号不一致；禁止覆盖。")
+        keys = ("saved_at", "path_sha256", "document_sha256", "block_sha256")
+        if not force and any(baseline[k] != current[k] for k in keys):
+            raise SystemExit("导出后图文或文字块已变化；请重新 text/pull、对照修改，不得使用旧块号。")
 
     def texts(self, doc: dict) -> list[TextBlock]:
         return [TextBlock(i, html_to_plain(n["text"]), n) for i, n in enumerate(_walk_texts(doc))]
 
-    # -- 改 --
     def set_text(self, doc: dict, index: int, new_plain: str) -> str:
-        """替换第 index 个文字块，返回旧文本。索引见 `text` 命令的输出。"""
         nodes = list(_walk_texts(doc))
         if not 0 <= index < len(nodes):
-            raise SystemExit(
-                f"块号 {index} 超出范围：这篇只有 0–{len(nodes) - 1} 块。\n"
-                f"先跑 `xiumi_cli.py text {self.show_id}` 看一眼实际块号。"
-            )
+            raise SystemExit(f"块号 {index} 超出范围；请重新导出 text。")
         node = nodes[index]
         old = html_to_plain(node["text"])
-        node["text"] = plain_to_html(new_plain, detect_indent(node["text"]))
+        node["text"] = replace_plain_block(node["text"], new_plain)
         return old
 
-    # -- 写 --
     def save(self, doc: dict) -> dict:
-        cfg = load_config()
+        cfg = self._config()
         if not cfg.get("uid"):
-            raise SystemExit(
-                "凭据里缺少 uid。浏览器控制台执行下面这行，重新运行 login 并输入 uid：\n"
-                "angular.element(document.body).injector()"
-                ".get('authManager').authStatus().userInfo.unique_uid"
-            )
-        meta = self.meta(refresh=True)
-        remote_at = meta.get("saved_at")
-        snap_at = getattr(self, "_snapshot_at", None)
-        if snap_at and remote_at and remote_at != snap_at and not self._force:
-            raise SystemExit(
-                f"拒绝保存：这篇在你读取之后被改过。\n"
-                f"  你读到的是 {snap_at}\n"
-                f"  服务端当前是 {remote_at}\n"
-                "直接保存会把对方的改动整体覆盖掉（实测：两次保存，第一次静默丢失）。\n"
-                "重新 load 一次再改；确认要覆盖就加 force=True。"
-            )
+            raise SystemExit("凭据里缺少 uid；请在本地重新运行 login 并填写账号 uid。")
+        validate_document(doc)
+        snap = self.snapshot()
+        remote_at, remote_path = self._version(self.meta(refresh=True))
+        if (remote_at != snap["saved_at"]
+                or hashlib.sha256(remote_path.encode()).hexdigest() != snap["path_sha256"]):
+            raise SystemExit("拒绝保存：图文在最后一次读取后又被修改；请重新读取并对照。")
         payload = wrap_data(doc, cfg["uid"])
-        payload["lastSavedAt"] = remote_at
+        # Never substitute a newer revision for an older document.
+        payload["lastSavedAt"] = snap["saved_at"]
         payload["savingToken"] = new_saving_token()
-        return request(f"/api/shows/{self.show_id}", method="PUT", body=payload)
+        result = self._request(f"/api/shows/{self.show_id}", method="PUT", body=payload)
+        return require_write_success(result, "保存")
 
     def save_meta(self, title=None, desc=None, cover=None) -> dict:
         doc = self.load()
@@ -579,25 +697,24 @@ class Paper:
         return self.save(doc)
 
     def delete(self) -> dict:
-        return request(f"/api/shows/{self.show_id}", method="DELETE")
+        return require_write_success(self._request(f"/api/shows/{self.show_id}", method="DELETE"), "删除")
 
 
 def create_from(template_id: int, title: str, desc: str = "") -> int:
-    """以现有图文为模板新建一篇（秀米的「另存一个图文」）。
-
-    注意：`POST /api/shows/v5/paper` 会**忽略**请求体顶层的 title/desc，
-    真正生效的是文档 JSON 里的 title/desc，所以必须改在 doc 上。
-    返回新的 show_id。
-    """
-    cfg = load_config()
-    doc = Paper(template_id).load()
+    """Save a new draft from a template; explicit title and blankable summary."""
+    paper = Paper(template_id)
+    doc = paper.load()
+    cfg = paper._config()
+    if not cfg.get("uid"):
+        raise SystemExit("凭据里缺少 uid；请在本地重新运行 login 并填写账号 uid。")
     doc["title"] = title
-    if desc:
-        doc["desc"] = desc
+    doc["desc"] = desc
     payload = wrap_data(doc, cfg["uid"])
     payload["savingToken"] = new_saving_token()
-    r = request("/api/shows/v5/paper", method="POST", body={"format": "paper", **payload})
-    sid = (r.get("data") or {}).get("show_id")
-    if not sid:
-        raise SystemExit(f"新建失败：{r}")
+    r = require_write_success(paper._request("/api/shows/v5/paper", method="POST",
+        body={"format": "paper", **payload}), "新建")
+    data = r.get("data")
+    sid = data.get("show_id") if isinstance(data, dict) else None
+    if type(sid) not in (int, str) or not str(sid).isascii() or not str(sid).isdigit() or int(sid) <= 0:
+        raise SystemExit("新建响应没有有效图文编号；请只读检查列表，勿盲目重试。")
     return int(sid)

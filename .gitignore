@@ -11,3 +11,6 @@ unsaved-*.json
 
 .xiumi.json
 .xiumi-*
+
+doc-*.json
+text-*.md

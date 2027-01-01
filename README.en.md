@@ -9,7 +9,7 @@
 Built for campus media teams, Official Account operators and teams with shared typography rules. The included `xiumi-wechat-article` skill covers headlines and summaries, article creation, department-style formatting, cover and inline images, paste-ready HTML, pre-publish checks and revision comparisons.
 
 - **Create new drafts:** generate WeChat-compatible HTML using the department spec or three alternative themes, with separate preview and paste versions.
-- **Edit existing drafts:** update text block by block through the Xiumi API while preserving layout, with backup, concurrent-edit checks and local recovery on save failure.
+- **Edit existing drafts:** edit simple text blocks through the Xiumi API, rejecting rich-text changes rather than flattening formatting, with backup, concurrent-edit checks and local recovery on save failure.
 - **Offline review and comparison:** check selected layout rules and compare revisions locally in a browser without signing in to Xiumi or uploading drafts.
 
 This independent open-source plugin is not an official Xiumi or WeChat product. It does not guarantee automatic publication: structural changes, image replacements, columns and covers require browser-assisted work; users confirm publication.
@@ -33,7 +33,7 @@ The skill itself:
 - **Images**: 2.35:1 and 1:1 covers, inline image sizing and compression, image-generation prompt templates
 - **HTML output**: a single inline-styled file compatible with WeChat (no `<style>`, no JS, table borders inline), in a preview build and a paste build
 - **Checks**: `check_article.py` verifies headline and summary length, outbound links, banned tags, overlong paragraphs and sensitive words, and under `theme: dept` walks the department spec line by line
-- **Editing an existing draft** (automatic pagination; select a page with `--page`): `xiumi_cli.py list / check / pull / text / edit / push` with three safeguards — full block-id validation, a `saved_at` concurrency check, and an on-disk recovery file when a save fails
+- **Editing an existing draft** (automatic pagination; select a page with `--page`): `xiumi_cli.py list / check / pull / text / edit / push` requiring the original text-export baseline (draft identity, revision and content fingerprints); rejects rich-text alterations, reports business-level write failures, and saves a recovery file. Restoring stale or legacy backups requires explicit user-approved force.
 
 ## What's new in 1.8: offline checks and comparison
 
@@ -84,7 +84,7 @@ When both exist, `xiumi_skill_health` reports which one is registered and whethe
 
 ## Requirements
 
-- DSH: retains the previous 0.2.2 / 0.3 declaration. Version 1.8.5 uses a bounded forward-installation range, `>=0.4.0-alpha.1 <0.5.0-0`, admitting later 0.4 prereleases and stable releases but excluding 0.5.0 (including prereleases) and above. Admission of an untested version does not guarantee runtime compatibility. The real Linux Node 24 host CI matrix is 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, 0.4.0-alpha.3, 0.4.0-rc.1, 0.4.0-rc.2 and 0.4.1-alpha.1: skill registration, resources, read-only health, unload/reload and tarball installation/removal in isolated profiles. Future version strings are evaluated with the real DSH engine checker, not future host installations. Run `xiumi_skill_health` after updating; incompatible host APIs report an error or stop activation safely, and a verified host version remains the fallback. Use latest for everyday work. No Xiumi sign-in, live draft mutation, model requests or desktop UI validation was performed.
+- DSH: retains the previous 0.2.2 / 0.3 declaration. Version 1.8.6 uses a bounded forward-installation range, `>=0.4.0-alpha.1 <0.5.0-0`, admitting later 0.4 prereleases and stable releases but excluding 0.5.0 (including prereleases) and above. Admission of an untested version does not guarantee runtime compatibility. The real Linux Node 24 host CI matrix is 0.3.0-rc.4, 0.3.0-rc.5, 0.4.0-alpha.1, 0.4.0-alpha.2, 0.4.0-alpha.3, 0.4.0-rc.1, 0.4.0-rc.2 and 0.4.1-alpha.1: skill registration, resources, read-only health, unload/reload and tarball installation/removal in isolated profiles. Future version strings are evaluated with the real DSH engine checker, not future host installations. Run `xiumi_skill_health` after updating; incompatible host APIs report an error or stop activation safely, and a verified host version remains the fallback. Use latest for everyday work. No Xiumi sign-in, live draft mutation, model requests or desktop UI validation was performed.
 - Node.js: `^22.19.0 || >=24.0.0` (as declared by the package)
 - Python 3.10+ for the layout and check scripts; Pillow 9+ for the image script
 - Editing an existing draft needs a Xiumi account cookie and uid. New Windows logins use current-user DPAPI encryption; macOS/Linux use a local mode-0600 JSON file (not encrypted). Legacy files remain readable; run `xiumi_cli.py auth-migrate` locally for migration without network access or deleting the legacy location. See [credential migration and pagination](docs/CREDENTIALS.md).
@@ -107,7 +107,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-rc.2
 npm run test:dsh -- /path/to/dsh-test
 # Requires pnpm 12 on PATH; test the actual packed tarball
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.5.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.6.tgz
 ```
 
 ## Publishing to the community catalog

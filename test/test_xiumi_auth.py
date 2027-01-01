@@ -172,6 +172,13 @@ class TestAuth(unittest.TestCase):
                 with self.assertRaisesRegex(SystemExit, "login"):
                     api.request("/api/x", credentials=self.cfg)
 
+    def test_auth_rejects_unknown_business_status(self):
+        for body in ('{"code":"Failed","data":[]}', '{"code":true,"data":[]}', '{"code":-0.1,"data":[]}',
+                     '{"success":false,"data":[]}', '{"data":[{"title":"missing-id"}]}'):
+            with patch.object(api, "_api_open", return_value=Response(body)):
+                with self.assertRaisesRegex(SystemExit, "无法验证登录状态"):
+                    cli._check_auth(self.cfg)
+
     def test_no_api_redirect(self):
         handler = api._NoRedirect()
         self.assertIsNone(handler.redirect_request(None, None, 302, "", {}, "https://external.invalid/"))

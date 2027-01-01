@@ -1,9 +1,9 @@
 ---
 name: xiumi-wechat-article
-description: 用秀米（xiumi.us）做微信公众号推文的完整流水线：读已有文章并改稿、简报→标题/摘要/正文→排版蓝图与主题 token→封面与配图→生成可直接粘贴进微信或秀米的单文件 HTML→发布前质检。改已有推文走秀米接口（读全文、按块改文字、写回，不动排版），新增小节和配图才开浏览器。【触发条件】仅当用户在本轮对话中明确提出秀米或公众号推文相关需求时才加载：用户说出「秀米」「公众号推文」「公众号文章」「图文排版」「推文封面」「推文摘要」等词，或给出要发公众号的文稿并明确要求排版/发布。不要因为话题只是沾边（讨论写作技巧、问公众号怎么注册、聊排版原理）就加载。
+description: 用秀米（xiumi.us）做微信公众号推文的完整流水线：读已有文章并改稿、简报→标题/摘要/正文→排版蓝图与主题 token→封面与配图→生成可直接粘贴进微信或秀米的单文件 HTML→发布前质检。改已有推文走秀米接口（读全文、按基线编辑简单文字块，复杂富文本改用浏览器），新增小节、配图与复杂富文本改用浏览器。【触发条件】仅当用户在本轮对话中明确提出秀米或公众号推文相关需求时才加载：用户说出「秀米」「公众号推文」「公众号文章」「图文排版」「推文封面」「推文摘要」等词，或给出要发公众号的文稿并明确要求排版/发布。不要因为话题只是沾边（讨论写作技巧、问公众号怎么注册、聊排版原理）就加载。
 whenToUse: 用户在本轮明确要求用秀米或做公众号推文时：说了「秀米」「公众号推文」「公众号文章」「图文排版」「推文封面」「推文摘要」，或给了文稿要求排成公众号版式、要求改一篇秀米里已有的推文。仅聊写作/排版话题而未提出上述要求时不要加载。
 metadata:
-  version: 1.8.5
+  version: 1.8.6
   license: MIT
   requires: python>=3.10；Pillow>=9 仅配图脚本需要；秀米接口需要账号 cookie 与 uid
 ---
@@ -157,15 +157,18 @@ python "$SKILL/scripts/check_article.py" article.md --html article.html -o QA.md
 python "$SKILL/scripts/xiumi_cli.py" auth-check                # 先确认登录态，只读
 python "$SKILL/scripts/xiumi_cli.py" list                      # 找到 show_id
 python "$SKILL/scripts/xiumi_cli.py" check  <id>               # 先体检：截断/粘连/超长段
-python "$SKILL/scripts/xiumi_cli.py" pull   <id> backup.json   # 动之前备份（纯 JSON，可完整还原）
-python "$SKILL/scripts/xiumi_cli.py" text   <id>               # 导出文字块，按块号改
-python "$SKILL/scripts/xiumi_cli.py" edit   <id> edits.json    # 批量写回，结构不动
+python "$SKILL/scripts/xiumi_cli.py" pull   <id> backup.json   # 完整文档及身份、版本基线
+python "$SKILL/scripts/xiumi_cli.py" text   <id>               # 导出 text-<id>.md，保留其基线头
+python "$SKILL/scripts/xiumi_cli.py" edit   <id> edits.json    # 核验 text-<id>.md 后写回简单文字块
 python "$SKILL/scripts/xiumi_cli.py" check  <id>               # 复查
 ```
 
-`edit` 有三层保护，出问题会明确告诉你而不是闷头写坏：块号先全量校验（一个越界就整体拒改）、
-保存前比对服务端 `saved_at`（别人改过就拒绝，`--force` 强推）、保存失败时把改好的文档落盘成
-`unsaved-<id>-<时间戳>.json` 供 `push` 救回。
+`edit` 必须使用实际做改稿决策时的 `text` 导出文件；若自定义文件名，添加 `--baseline 文件.md`。
+导出后图文、文本块、版本变化或缺失基线均拒写，不能强推旧块号。复杂富文本（含样式、链接、图片等）
+只允许无变化操作，否则切换浏览器，不压平格式。保存还要验证业务成功；失败时用唯一的
+`unsaved-<id>-*.json` 保存尝试修改的文档，先只读核对服务器是否已改变，再选择恢复。
+`push` 默认验证备份身份与原始版本；旧裸 JSON 或过期备份只能在用户本人核对当前稿件、明确接受整篇覆盖后使用 `push --force <id> <file>`。
+即使强制恢复也不能覆盖身份不符的新版备份或最后读取后发生的变化。
 
 几个容易踩的点（都已在脚本里处理，出问题时按这些方向排查）：
 
@@ -175,10 +178,10 @@ python "$SKILL/scripts/xiumi_cli.py" check  <id>               # 复查
 - **报错全乱码**：Windows 控制台默认 GBK，脚本已把 stdout **和 stderr** 都设成 UTF-8。自己写新脚本时别只改 stdout。
 - **段落末尾多出 `\ufeff`**：从 Word/网页粘进秀米的正文常带零宽字符，会让「末尾标点检查」误报截断。
   `html_to_plain()` 会把 `\ufeff \u200b \u200c \u200d \u2060 \u00ad` 一起剥掉。
-- **edits.json 格式**：必须是 `{"块号": "新文字"}` 的对象。写成 `[{"i":0,"t":"…"}]` 会被明确拒绝并提示改法，
+- **edits.json 格式**：必须是 `{"块号": "新文字"}` 的对象。写成 `[{"i":0,"t":"…"}]` 会被明确拒绝，
   不会静默当成「块号不合法」。中文引号 “ ” 和尾逗号也会被单独指出来。
 
-**新增小节、换图、调分栏、设封面**接口做不了，只有这些才回落到界面操作。运行 `python "$SKILL/scripts/xiumi_browser.py image`（可换成 section / columns / cover）可生成对应浏览器操作计划；加 `--open` 只打开秀米首页。它不登录、不点击、不保存稿件，实际页面操作须依照 references/browser-assist.md 和当前可见界面核对。要另存一篇用
+**新增小节、换图、调分栏、设封面及复杂富文本修改**接口做不了，只有这些才回落到界面操作。运行 `python "$SKILL/scripts/xiumi_browser.py image`（可换成 section / columns / cover）可生成对应浏览器操作计划；加 `--open` 只打开秀米首页。它不登录、不点击、不保存稿件，实际页面操作须依照 references/browser-assist.md 和当前可见界面核对。要另存一篇用
 `xiumi_cli.py new <模板id> "标题" ["摘要"]`（顶层 `title` 参数会被服务端忽略，必须写进文档）。
 
 从零写一篇的四个选项：
