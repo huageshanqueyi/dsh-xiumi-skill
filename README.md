@@ -33,7 +33,7 @@
 - **配图**：封面 2.35:1 与 1:1、正文图尺寸与压缩、AI 出图 prompt 模板
 - **出 HTML**：内联样式单文件，微信兼容（无 `<style>`、无 JS、表格用内联 border），分预览版与粘贴版
 - **质检**：`check_article.py` 自动查标题摘要字数、外链、禁用标签、段落超长、敏感词，`theme: dept` 时逐条核对部门规范
-- **改已有推文**（`list` 自动分页，可用 `--page` 指定页）：`xiumi_cli.py list / check / pull / text / edit / push`，带三层保护（块号全量校验、`saved_at` 并发比对、保存失败落盘可 `push` 救回）
+- **改已有推文**（`list` 自动分页，可用 `--page` 指定页）：`xiumi_cli.py list / check / pull / text / edit / push`，基于 text 导出身份、版本及内容指纹编辑简单段落；复杂富文本拒写、保存业务失败非零退出并保存恢复文件。旧备份恢复须用户确认后显式 force。
 
 ## 1.8 新增：离线质检与改稿对比
 
@@ -84,7 +84,7 @@ dsh plugin --profile web add /path/to/dsh-xiumi-skill
 
 ## 需求
 
-- DSH：保留原有 0.2.2 / 0.3 系列兼容声明；1.8.5 采用有边界的向前安装兼容范围 `>=0.4.0-alpha.1 <0.5.0-0`，允许 0.4 系列后续预发布版和正式版安装，不放行 0.5.0（包括其预发布版）或更高版本。对尚未实测的版本，这只是安装许可，不是运行保证。Linux Node 24 的真实宿主 CI 验收矩阵为 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1、0.4.0-alpha.2、0.4.0-alpha.3、0.4.0-rc.1、0.4.0-rc.2、0.4.1-alpha.1，覆盖技能注册、资源读取、只读健康检查、卸载重载及实际 tgz 的隔离 profile 安装/卸载。使用真实 DSH 版本判定器验证未来版本号的安装边界（并非运行实测）。升级后请执行 `xiumi_skill_health`；若宿主 API 不兼容，插件会报告异常或安全停止激活，可回退已验证版本。日常推荐 latest。测试不包含秀米登录、真实稿件修改、模型请求或桌面 UI。
+- DSH：保留原有 0.2.2 / 0.3 系列兼容声明；1.8.6 采用有边界的向前安装兼容范围 `>=0.4.0-alpha.1 <0.5.0-0`，允许 0.4 系列后续预发布版和正式版安装，不放行 0.5.0（包括其预发布版）或更高版本。对尚未实测的版本，这只是安装许可，不是运行保证。Linux Node 24 的真实宿主 CI 验收矩阵为 0.3.0-rc.4、0.3.0-rc.5、0.4.0-alpha.1、0.4.0-alpha.2、0.4.0-alpha.3、0.4.0-rc.1、0.4.0-rc.2、0.4.1-alpha.1，覆盖技能注册、资源读取、只读健康检查、卸载重载及实际 tgz 的隔离 profile 安装/卸载。使用真实 DSH 版本判定器验证未来版本号的安装边界（并非运行实测）。升级后请执行 `xiumi_skill_health`；若宿主 API 不兼容，插件会报告异常或安全停止激活，可回退已验证版本。日常推荐 latest。测试不包含秀米登录、真实稿件修改、模型请求或桌面 UI。
 - Node.js：`^22.19.0 || >=24.0.0`（与插件包声明一致）
 - Python 3.10+（技能里的排版与质检脚本）；配图脚本另需 Pillow 9+
 - 改已有推文需要秀米账号的 Cookie 与 uid。新登录时 Windows 使用当前用户 DPAPI 加密，macOS / Linux 使用 0600 权限的本地 JSON（未加密）。旧文件仍可读取；在本地执行 `xiumi_cli.py auth-migrate` 可迁移，不联网、不删除旧位置文件。详见 [凭据迁移与分页](docs/CREDENTIALS.md)。
@@ -107,7 +107,7 @@ npm install --prefix /path/to/dsh-test @deepseek-ai/dsh@0.4.0-rc.2
 npm run test:dsh -- /path/to/dsh-test
 # 需要 PATH 中的 pnpm 12；使用实际打包文件验证隔离 profile
 npm pack
-npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.5.tgz
+npm run test:dsh-profile -- /path/to/dsh-test ./dsh-xiumi-skill-1.8.6.tgz
 ```
 
 ## 发布到社区市场

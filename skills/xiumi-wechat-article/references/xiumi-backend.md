@@ -30,7 +30,7 @@ GET /api/shows/<show_id>/data/editing?path=<urlencode(show_data_path)>&origin_ta
   "txt1": { "type": "text", "text": "<p>&nbsp; &nbsp; 段落正文…</p>" } }
 ```
 
-**所以「改文字」= 改这个 JSON 里 text 字段，再 PUT 回去。** 排版、图片、模板组件一个字节都不动，因为它们根本不在 text 字段里。
+**所以「改文字」= 改这个 JSON 里 text 字段，再 PUT 回去。** 组件外部结构保持不变，但 text HTML 也可能含样式、链接、图片；只有无属性的简单段落允许改写，复杂富文本去浏览器。
 
 ## 2 保存载荷（这是唯一有坑的地方）
 
@@ -95,13 +95,13 @@ python "$SKILL/scripts/xiumi_cli.py" list --page 1 --page-size 100
 # 本地迁移既有凭据；不联网
 python "$SKILL/scripts/xiumi_cli.py" auth-migrate
 
-# 导出文字块清单（改稿从这里开始）
+# 导出文字块清单及身份/版本/内容指纹（改稿必须从这里开始）
 python "$SKILL/scripts/xiumi_cli.py" text 734920835
 
 # 只读体检：截断、粘连、超长段、半角标点
 python "$SKILL/scripts/xiumi_cli.py" check 734920835
 
-# 批量改（把「块号 → 新文字」写成 json）
+# 批量改（保留原 text-734920835.md 文件；把「块号 → 新文字」写成 json）
 python "$SKILL/scripts/xiumi_cli.py" edit 734920835 edits.json
 
 # 另存一篇（标题要写在文档里才生效，见下方注意）
@@ -121,13 +121,14 @@ python "$SKILL/scripts/xiumi_cli.py" new 734920835 "新推文标题" "摘要"
 }
 ```
 
-值是**纯文本**：段首缩进、段落 HTML 自动沿用原文样式；段内换行写成 `\n`，会转成 `<br>`。
+值是**纯文本**：仅无属性的简单段落可改，保留一致的段首缩进；复杂富文本改用浏览器。没有文字变化时完全保留原 HTML，整个编辑无变化时不发送 PUT。段内换行写成 `\n`，会转成 `<br>`。
 **空行 = 拆段**（生成新的 `<p>`），这是拆超长段最省事的做法，不需要新增块、也不需要开浏览器：
 
 ```json
 { "34": "第一段……\n\n第二段……" }
 ```
 
+> 必须保留编辑决策所依据的 text 导出文件（默认 text-734920835.md），自定义导出文件时加 `edit --baseline 文件.md 734920835 edits.json`。如果图文身份、保存时间、数据路径、全文或块指纹发生变化，重新导出并重新核对要修改的块；不得强推旧块号。
 > 格式不对会被明确拒绝：传列表 `[{"i":0,"t":"…"}]` 会提示改成 `{"0":"…"}`；
 > 中文引号 “ ”、尾逗号也会被 `json.JSONDecodeError` 的位置信息指出来。
 
@@ -187,13 +188,15 @@ python "$SKILL/scripts/xiumi_cli.py" new 734920835 "新推文标题" "摘要"
 
 第三个坑最贵：秀米**自动保存**，损坏会立即落库，刷新不回滚。所以破坏性操作前先 `pull` 一份 JSON 备份。
 
-最后几条是实测补上的：`plain_to_html` 现在会转义 `& < >`；`save()` 会比对服务端 `saved_at`，不一致直接拒绝并落盘 `unsaved-*.json`，要强推得显式加 `force=True` 或 `--force`；`lzstring.py` 的 `to_code_units()` 把字符串拆成 UTF-16 单元，`selftest` 有 emoji 用例守着；`xiumi_cli.py` 把 stdout 与 stderr 都设成 UTF-8；`html_to_plain()` 会剥掉 `\ufeff \u200b \u200c \u200d \u2060 \u00ad`。
+早期实测补上的转义、并发保护仍保留；1.8.6 额外校验原始导出基线、最后读取后的 saved_at 和数据路径；HTTP 200 不等于业务成功，写入必须有明确成功状态。拒绝或异常时 CLI 非零退出，尽可能保存唯一的 `unsaved-*.json`，先检查远端是否已写入，不盲目重试。`lzstring.py` 的 `to_code_units()` 把字符串拆成 UTF-16 单元，`selftest` 有 emoji 用例守着；`xiumi_cli.py` 把 stdout 与 stderr 都设成 UTF-8；`html_to_plain()` 会剥掉 `\ufeff \u200b \u200c \u200d \u2060 \u00ad`。
 
 ## 7 兜底：全量备份与恢复
 
 ```bash
 python "$SKILL/scripts/xiumi_cli.py" pull 734920835 backup.json   # 改之前存一份
-python "$SKILL/scripts/xiumi_cli.py" push 734920835 backup.json   # 出事原样推回去
+python "$SKILL/scripts/xiumi_cli.py" push 734920835 backup.json   # 仅在版本仍匹配时恢复
+# 若本人确认旧备份内容、目标图文及远端最新变化，明确接受覆盖后：
+python "$SKILL/scripts/xiumi_cli.py" push --force 734920835 backup.json
 ```
 
-因为文档是纯 JSON，这份备份就是完整还原点——排版、图片、全部在内。**动结构之前一定先 pull。**
+1.8.6 的备份 JSON 结构为 `{"format":"xiumi-backup-v1","baseline":{...},"document":{...}}`；完整原稿保存在 document 内，含排版、图片与全部节点。基线含图文编号、原始版本和哈希；不包含 Cookie。旧裸 JSON 只有明确 `push --force` 才能使用，新版备份即使 force 也不能覆盖不同图文/账号。不得将备份、文字导出或恢复文件放在项目仓库、上传或分享。**动结构之前一定先 pull。**
